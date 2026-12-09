@@ -1,0 +1,2546 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة مؤشرات الأداء التشغيلية — متابعة إنجاز المعاملات والأعمال (2027)</title>
+
+  <!-- Google Fonts: Tajawal & Cairo as clean Arabic fallback for Frutiger LT Arabic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- SheetJS (XLSX) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Frutiger LT Arabic"', 'Tajawal', 'Cairo', 'sans-serif'],
+            display: ['"Frutiger LT Arabic"', 'Cairo', 'Tajawal', 'sans-serif'],
+          },
+          colors: {
+            mcDark: '#00524D',       // الأخضر الداكن الأساسي
+            mcTeal: '#38A089',       // الفيروزي الأساسي
+            mcGreen: '#85BC56',      // الأخضر الفاتح
+            mcRed: '#AA262E',        // الأحمر التنبيهي
+            mcGray: '#A5A7A7',       // الرمادي المحايد
+            mcPetrol: '#006D86',     // الأزرق البترولي الفرعي
+            mcCyan: '#009BDA',       // الأزرق السماوي الفرعي
+            mcGold: '#EBD882',       // الذهبي الفرعي
+            mcOrange: '#FF8136',     // البرتقالي الفرعي
+            mcBg: '#F4F7F6'          // خلفية الصفحة النظيفة
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Frutiger LT Arabic', 'Tajawal', 'Cairo', sans-serif;
+      background-color: #F4F7F6;
+      color: #0F172A;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #E2E8F0;
+      border-radius: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #00524D;
+      border-radius: 6px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #38A089;
+    }
+
+    /* Sticky table headers and first column */
+    .sticky-col {
+      position: sticky;
+      right: 0;
+      z-index: 10;
+    }
+    .sticky-header th {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .sticky-header th.sticky-col {
+      z-index: 30;
+    }
+
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: #FFFFFF !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#F4F7F6]">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Custom Confirmation Modal (No window.alert / window.confirm) -->
+  <div id="confirmModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex items-center gap-3 mb-4">
+        <div id="modalIconBg" class="w-11 h-11 rounded-xl bg-[#AA262E]/10 text-[#AA262E] flex items-center justify-center text-xl shrink-0">
+          <i id="modalIcon" class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <h3 id="modalTitle" class="text-lg font-bold text-slate-900">تأكيد الإجراء</h3>
+          <p id="modalSubtitle" class="text-xs text-slate-500">يرجى مراجعة التفاصيل قبل المتابعة</p>
+        </div>
+      </div>
+      <p id="modalMessage" class="text-sm text-slate-700 leading-relaxed mb-6"></p>
+      <div class="flex items-center justify-end gap-3">
+        <button id="modalCancelBtn" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition cursor-pointer">
+          إلغاء
+        </button>
+        <button id="modalConfirmBtn" class="px-5 py-2.5 rounded-xl bg-[#AA262E] hover:bg-red-800 text-white font-bold text-sm shadow-sm transition cursor-pointer">
+          تأكيد التنفيذ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- TOP EXECUTIVE HEADER (Page 13, 14, 15 of Ministry of Commerce Guide)    -->
+  <!-- ======================================================================= -->
+  <header class="bg-[#00524D] text-white shadow-md border-b-4 border-[#38A089] no-print">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-4">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+
+        <!-- Title & Supporting Metadata (Guide Page 15) -->
+        <div class="flex items-start sm:items-center gap-3.5">
+          <!-- Custom Geometric Emblem SVG -->
+          <div class="w-13 h-13 p-2.5 rounded-2xl bg-white/10 border border-[#38A089]/50 flex items-center justify-center shrink-0 shadow-inner">
+            <svg class="w-8 h-8 text-[#EBD882]" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="3" y="4" width="30" height="28" rx="5" stroke="currentColor" stroke-width="2.2"/>
+              <path d="M10 24V17" stroke="#38A089" stroke-width="3" stroke-linecap="round"/>
+              <path d="M18 24V11" stroke="#EBD882" stroke-width="3" stroke-linecap="round"/>
+              <path d="M26 24V14" stroke="#85BC56" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <div>
+            <!-- Primary Title (20px-24px Hierarchy) -->
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 class="text-[20px] sm:text-[23px] font-extrabold tracking-tight leading-snug text-white">
+                لوحة مؤشرات الأداء التشغيلية — متابعة إنجاز المعاملات والأعمال (2027)
+              </h1>
+              <!-- Dashboard Classification Badge (Guide Page 6 & 9) -->
+              <span class="px-3 py-1 text-xs font-bold rounded-full bg-[#38A089]/25 text-[#EBD882] border border-[#38A089]/60 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-[#85BC56] animate-pulse"></span>
+                لوحة مؤشرات تشغيلية (Operational)
+              </span>
+            </div>
+
+            <!-- Supporting Information Bar (Guide Page 15) -->
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-200 mt-1.5">
+              <span class="flex items-center gap-1.5">
+                <i class="fa-regular fa-calendar text-[#EBD882]"></i>
+                <span>الفترة الزمنية: <strong class="text-white">العام المالي 2027م (يناير — ديسمبر)</strong></span>
+              </span>
+              <span class="text-white/30 hidden sm:inline">|</span>
+              <span class="flex items-center gap-1.5">
+                <i class="fa-solid fa-database text-[#38A089]"></i>
+                <span>مصدر البيانات: <strong class="text-white">سجل المعاملات المركزي (CRM)</strong></span>
+              </span>
+              <span class="text-white/30 hidden sm:inline">|</span>
+              <span class="flex items-center gap-1.5">
+                <i class="fa-regular fa-clock text-[#EBD882]"></i>
+                <span>آخر تحديث: <strong id="lastSavedTime" class="text-white">الآن</strong></span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Data & Excel Actions Toolbar -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportToExcel()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#38A089] hover:bg-[#2d8571] text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+            <i class="fa-solid fa-file-excel"></i>
+            <span>تصدير Excel (.xlsx)</span>
+          </button>
+
+          <label class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#006D86] hover:bg-[#00586c] text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+            <i class="fa-solid fa-file-import"></i>
+            <span>استيراد Excel</span>
+            <input type="file" id="excelFileInput" accept=".xlsx,.xls" class="hidden" onchange="importFromExcel(event)" />
+          </label>
+
+          <button onclick="promptLoadDemoData()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-[#EBD882] text-xs font-bold transition cursor-pointer">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <span>بيانات تجريبية</span>
+          </button>
+
+          <button onclick="promptResetData()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#AA262E]/80 hover:bg-[#AA262E] border border-red-300/30 text-white text-xs font-bold transition cursor-pointer">
+            <i class="fa-solid fa-trash-can"></i>
+            <span>تصفير</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Main View Navigation Tabs -->
+      <div class="mt-4 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-3">
+        <nav class="flex flex-wrap items-center gap-2" role="tablist">
+          <button id="tab-dashboard" onclick="switchView('dashboard')" class="nav-tab flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-extrabold transition bg-white text-[#00524D] shadow-sm cursor-pointer">
+            <i class="fa-solid fa-chart-pie"></i>
+            <span>لوحة المؤشرات (Dashboard)</span>
+          </button>
+          <button id="tab-annual" onclick="switchView('annual')" class="nav-tab flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition bg-white/10 text-white hover:bg-white/20 cursor-pointer">
+            <i class="fa-solid fa-table-cells"></i>
+            <span>الملخص السنوي</span>
+          </button>
+          <button id="tab-monthly" onclick="switchView('monthly')" class="nav-tab flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition bg-white/10 text-white hover:bg-white/20 cursor-pointer">
+            <i class="fa-solid fa-folder-plus"></i>
+            <span>سجل المعاملات الشهرية</span>
+          </button>
+        </nav>
+
+        <div class="flex items-center gap-2 text-xs text-slate-200">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10">
+            <i class="fa-solid fa-shield-check text-[#85BC56]"></i>
+            حفظ تلقائي محلي نشط
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 12 Months Quick Navigation Strip -->
+    <div class="bg-[#003B37] border-t border-white/10">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2">
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1" id="monthsQuickBar">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================================================================= -->
+  <!-- MAIN CONTENT CONTAINER                                                  -->
+  <!-- ======================================================================= -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 1: DASHBOARD (لوحة المؤشرات التشغيلية)                           -->
+    <!-- ===================================================================== -->
+    <section id="view-dashboard" class="space-y-6">
+
+      <!-- TOP FILTER BAR (Guide Page 19: Max 2 rows, unified width, active filter summary) -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-xs border border-slate-200/90">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <!-- Active Filter Summary Title -->
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-1.5 h-6 rounded-full bg-[#00524D] inline-block"></span>
+              <h2 class="text-[16px] sm:text-[18px] font-extrabold text-[#00524D]">
+                مرشحات البيانات ونطاق التحليل
+              </h2>
+            </div>
+            <p id="activeFilterSummaryText" class="text-xs sm:text-[13px] text-slate-600 mt-1 flex items-center gap-1.5">
+              <i class="fa-solid fa-filter text-[#38A089]"></i>
+              <span>النتائج المعروضة حالياً: <strong>جميع الأشهر (2027)</strong> — <strong>جميع الأعضاء (12 عضواً)</strong></span>
+            </p>
+          </div>
+
+          <!-- Unified Filter Controls (Row 1 / Max 2 Rows on small screens) -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full lg:w-auto lg:min-w-[660px]">
+            <!-- Filter 1: Month -->
+            <div>
+              <label for="dashboardMonthFilter" class="block text-xs font-bold text-slate-700 mb-1">
+                <i class="fa-regular fa-calendar-days text-[#00524D] ml-1"></i>
+                الفترة الزمنية (الشهر)
+              </label>
+              <select id="dashboardMonthFilter" onchange="renderDashboard()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-[#F4F7F6] text-slate-900 font-bold text-xs sm:text-sm focus:ring-2 focus:ring-[#38A089] focus:border-[#00524D] outline-none transition">
+                <option value="ALL">جميع الأشهر (العام الكامل 2027)</option>
+                <!-- Months populated by JS -->
+              </select>
+            </div>
+
+            <!-- Filter 2: Member -->
+            <div>
+              <label for="dashboardMemberFilter" class="block text-xs font-bold text-slate-700 mb-1">
+                <i class="fa-regular fa-user text-[#006D86] ml-1"></i>
+                العضو / الموظف
+              </label>
+              <select id="dashboardMemberFilter" onchange="renderDashboard()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-[#F4F7F6] text-slate-900 font-bold text-xs sm:text-sm focus:ring-2 focus:ring-[#38A089] focus:border-[#00524D] outline-none transition">
+                <option value="ALL">جميع الأعضاء (12 عضواً)</option>
+                <!-- Members populated by JS -->
+              </select>
+            </div>
+
+            <!-- Filter 3: Interactive Monthly Target (Reference Baseline - Guide Page 20) -->
+            <div>
+              <label for="monthlyTargetInput" class="block text-xs font-bold text-slate-700 mb-1">
+                <i class="fa-solid fa-bullseye text-[#FF8136] ml-1"></i>
+                المستهدف الشهري المرجعي (Target)
+              </label>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  id="monthlyTargetInput"
+                  min="1"
+                  max="100000"
+                  value="100"
+                  oninput="handleTargetChange()"
+                  class="w-full px-3.5 py-2 rounded-xl border border-[#38A089] bg-emerald-50/40 text-[#00524D] font-extrabold text-xs sm:text-sm focus:ring-2 focus:ring-[#00524D] outline-none transition"
+                />
+                <span class="absolute left-3 text-[11px] font-bold text-slate-500 pointer-events-none">عمل/شهر</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5 KPI CARDS WITH PERCENTAGES, TARGET REFERENCE & STATUS BADGES (Guide Page 20) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+
+        <!-- KPI 1: Total Works Completed -->
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/90 hover:shadow-md transition flex flex-col justify-between relative overflow-hidden">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[13px] font-extrabold text-[#00524D]">إجمالي الأعمال المنجزة</span>
+              <span id="kpi1StatusBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#38A089]/15 text-[#00524D]">—</span>
+            </div>
+            <div class="flex items-baseline gap-2.5 mt-2.5">
+              <h3 id="kpiTotalWorks" class="text-[24px] font-extrabold text-slate-900 leading-none">0</h3>
+              <span id="kpiTotalWorksPct" class="text-sm font-extrabold text-[#38A089]">0%</span>
+            </div>
+            <p id="kpiTotalWorksRef" class="text-xs text-slate-500 mt-1.5">المستهدف المرجعي: 1,200 عمل</p>
+          </div>
+          <div class="mt-3">
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div id="kpi1ProgressBar" class="h-full bg-[#00524D] rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI 2: Total Registered Transactions -->
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/90 hover:shadow-md transition flex flex-col justify-between relative overflow-hidden">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[13px] font-extrabold text-[#006D86]">إجمالي المعاملات المقيدة</span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#006D86]/15 text-[#006D86]">CRM</span>
+            </div>
+            <div class="flex items-baseline gap-2.5 mt-2.5">
+              <h3 id="kpiTotalTx" class="text-[24px] font-extrabold text-slate-900 leading-none">0</h3>
+              <span id="kpiTxDensityBadge" class="text-xs font-extrabold text-[#006D86]">0 عمل/معاملة</span>
+            </div>
+            <p id="kpiTotalTxRef" class="text-xs text-slate-500 mt-1.5">معدل الإجراءات لكل معاملة مقيدة</p>
+          </div>
+          <div class="mt-3">
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div id="kpi2ProgressBar" class="h-full bg-[#006D86] rounded-full transition-all duration-500" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI 3: Monthly Average Achievement -->
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/90 hover:shadow-md transition flex flex-col justify-between relative overflow-hidden">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[13px] font-extrabold text-[#38A089]">المتوسط الشهري للإنجاز</span>
+              <span id="kpi3StatusBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#85BC56]/20 text-[#00524D]">—</span>
+            </div>
+            <div class="flex items-baseline gap-2.5 mt-2.5">
+              <h3 id="kpiMonthlyAvg" class="text-[24px] font-extrabold text-slate-900 leading-none">0</h3>
+              <span id="kpiMonthlyAvgPct" class="text-sm font-extrabold text-[#38A089]">0%</span>
+            </div>
+            <p id="kpiMonthlyAvgRef" class="text-xs text-slate-500 mt-1.5">خط الأساس: 100 عمل/شهر</p>
+          </div>
+          <div class="mt-3">
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div id="kpi3ProgressBar" class="h-full bg-[#38A089] rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI 4: Highest Monthly Achievement -->
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/90 hover:shadow-md transition flex flex-col justify-between relative overflow-hidden">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[13px] font-extrabold text-[#FF8136]">أعلى إنجاز شهري مسجل</span>
+              <span id="kpiTopMonthNameBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#EBD882]/40 text-slate-800">—</span>
+            </div>
+            <div class="flex items-baseline gap-2.5 mt-2.5">
+              <h3 id="kpiTopMonthVal" class="text-[24px] font-extrabold text-slate-900 leading-none">0</h3>
+              <span id="kpiTopMonthShare" class="text-xs font-extrabold text-[#FF8136]">0% من الإجمالي</span>
+            </div>
+            <p id="kpiTopMonthRef" class="text-xs text-slate-500 mt-1.5">مقارنةً بالمستهدف الشهري (100)</p>
+          </div>
+          <div class="mt-3">
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div id="kpi4ProgressBar" class="h-full bg-[#FF8136] rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI 5: Active Team Members -->
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/90 hover:shadow-md transition flex flex-col justify-between relative overflow-hidden">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[13px] font-extrabold text-[#009BDA]">الأعضاء النشطون بالفريق</span>
+              <span id="kpiMembersPctBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#009BDA]/15 text-[#006D86]">0%</span>
+            </div>
+            <div class="flex items-baseline gap-2.5 mt-2.5">
+              <h3 id="kpiActiveMembers" class="text-[24px] font-extrabold text-slate-900 leading-none">0 / 12</h3>
+              <span class="text-xs font-bold text-slate-500">عضو</span>
+            </div>
+            <p id="kpiTopMemberRef" class="text-xs text-slate-500 mt-1.5 truncate">الأعلى إنجازاً: —</p>
+          </div>
+          <div class="mt-3">
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div id="kpi5ProgressBar" class="h-full bg-[#009BDA] rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- CHARTS GRID (Guide Pages 21-26: Line/Area with Target, Sorted Horizontal Bars, 6-Slice Doughnut) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Chart 1: Monthly Trend Line/Area Chart with Target Reference Line (Guide Page 22 & 26) -->
+        <div class="lg:col-span-7 bg-white rounded-2xl p-5 shadow-xs border border-slate-200/90 flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-[16px] font-extrabold text-[#00524D]">
+                تطور الإنجاز الشهري مقارنةً بالمستهدف المرجعي (2027)
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">
+                مخطط خطي مساحي يبدأ من خط الأساس (0) مع خط المستهدف الشهري المتقطع وعناوين أفقية واضحة
+              </p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-[#00524D]/10 text-[#00524D] text-xs font-bold">
+              التغير الزمني (Line Chart)
+            </span>
+          </div>
+          <div class="relative flex-1 min-h-[310px] w-full">
+            <canvas id="monthlyTrendChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 2: Work Types Distribution Doughnut Chart (Top 5 + "أخرى" = 6 slices - Guide Page 25) -->
+        <div class="lg:col-span-5 bg-white rounded-2xl p-5 shadow-xs border border-slate-200/90 flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-[16px] font-extrabold text-[#00524D]">
+                توزيع الإنجاز حسب نوع العمل (أعلى 5 فئات + أخرى)
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">
+                تجميع المهام الـ 22 في 6 شرائح واضحة وفق معايير الدليل لتعزيز سرعة القراءة البصرية
+              </p>
+            </div>
+            <button onclick="toggleAllWorkTypesDrawer()" class="px-2.5 py-1 rounded-lg bg-[#38A089]/15 hover:bg-[#38A089]/25 text-[#00524D] text-xs font-bold transition cursor-pointer">
+              <i class="fa-solid fa-list-ul ml-1"></i>
+              <span id="toggleWorkTypesBtnText">تفصيل الـ 22 مهمة</span>
+            </button>
+          </div>
+          <div class="relative flex-1 min-h-[310px] w-full flex items-center justify-center">
+            <canvas id="workTypesDoughnutChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Collapsible Full 22 Work Types Breakdown Drawer -->
+        <div id="allWorkTypesBreakdownCard" class="hidden lg:col-span-12 bg-white rounded-2xl p-5 shadow-xs border border-[#38A089]/40">
+          <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+            <h4 class="text-[15px] font-extrabold text-[#00524D]">
+              التفصيل الكامل لجميع أنواع الأعمال المعتمدة (22 نوعاً) — مرتبة تنازلياً
+            </h4>
+            <button onclick="toggleAllWorkTypesDrawer()" class="text-xs font-bold text-slate-500 hover:text-[#AA262E] cursor-pointer">
+              إغلاق التفصيل <i class="fa-solid fa-xmark mr-1"></i>
+            </button>
+          </div>
+          <div id="allWorkTypesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Chart 3: Sorted Horizontal Bar Chart for 12 Members (Longest to Shortest - Guide Page 23) -->
+        <div class="lg:col-span-12 bg-white rounded-2xl p-5 shadow-xs border border-slate-200/90 flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-[16px] font-extrabold text-[#00524D]">
+                مقارنة إنجاز الأعضاء الـ 12 (مفروز تنازلياً من الأعلى إلى الأقل)
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">
+                ترتيب الأعمدة من الأطول إلى الأقصر لتقليل العبء الذهني وتسهيل المقارنة الفورية بين الأعضاء
+              </p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-[#38A089]/15 text-[#00524D] text-xs font-bold">
+              مقارنة الفئات (Sorted Bar Chart)
+            </span>
+          </div>
+          <div class="relative min-h-[340px] w-full">
+            <canvas id="membersSortedBarChart"></canvas>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- SUMMARY TABLES (Guide Page 18: Clean rows, high contrast header, semantic cell highlights) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Months Performance Table -->
+        <div class="bg-white rounded-2xl shadow-xs border border-slate-200/90 overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between">
+            <div>
+              <h3 class="text-[15px] font-extrabold text-[#00524D]">ملخص الأداء الشهري مقارنةً بالمستهدف</h3>
+              <p class="text-xs text-slate-500">اضغط على أي شهر للانتقال المباشر إلى سجل معاملاته</p>
+            </div>
+            <button onclick="switchView('annual')" class="text-xs font-extrabold text-[#006D86] hover:underline cursor-pointer">
+              المصفوفة السنوية ←
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-right">
+              <thead class="bg-[#00524D] text-white font-bold text-xs">
+                <tr>
+                  <th class="py-3 px-4">الشهر</th>
+                  <th class="py-3 px-3 text-center">المعاملات</th>
+                  <th class="py-3 px-3 text-center">المنجز</th>
+                  <th class="py-3 px-3 text-center">تحقيق الهدف</th>
+                  <th class="py-3 px-3 text-center">إجراء</th>
+                </tr>
+              </thead>
+              <tbody id="dashboardMonthsTableBody" class="divide-y divide-slate-100">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Members Performance Table -->
+        <div class="bg-white rounded-2xl shadow-xs border border-slate-200/90 overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between">
+            <div>
+              <h3 class="text-[15px] font-extrabold text-[#00524D]">ترتيب أداء الأعضاء الـ 12</h3>
+              <p class="text-xs text-slate-500">إجمالي الأعمال المنجزة ونسبة المساهمة من إجمالي الفريق</p>
+            </div>
+            <span id="membersTableScopeBadge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#38A089]/15 text-[#00524D]">2027</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-right">
+              <thead class="bg-[#00524D] text-white font-bold text-xs">
+                <tr>
+                  <th class="py-3 px-3 text-center w-10">#</th>
+                  <th class="py-3 px-4">اسم العضو</th>
+                  <th class="py-3 px-3 text-center">المعاملات</th>
+                  <th class="py-3 px-3 text-center">الأعمال</th>
+                  <th class="py-3 px-4 text-center">نسبة المساهمة</th>
+                </tr>
+              </thead>
+              <tbody id="dashboardMembersTableBody" class="divide-y divide-slate-100">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 2: ANNUAL SUMMARY (الملخص السنوي)                                -->
+    <!-- ===================================================================== -->
+    <section id="view-annual" class="hidden space-y-6">
+      <!-- Banner -->
+      <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-[18px] sm:text-[20px] font-extrabold text-[#00524D] flex items-center gap-2">
+            <span class="w-1.5 h-7 rounded-full bg-[#38A089] inline-block"></span>
+            الملخص السنوي الشامل لعام 2027م (تجميع تلقائي من الـ 12 شهراً)
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">
+            جداول إحصائية تفصيلية منظمة لسهولة القراءة والمسح البصري السريع وفق دليل لوحات المؤشرات
+          </p>
+        </div>
+        <button onclick="exportToExcel()" class="px-4 py-2.5 rounded-xl bg-[#00524D] hover:bg-[#003d39] text-white text-xs sm:text-sm font-bold shadow-xs transition flex items-center gap-2 cursor-pointer">
+          <i class="fa-solid fa-file-excel text-[#EBD882]"></i>
+          <span>تصدير التقرير السنوي Excel</span>
+        </button>
+      </div>
+
+      <!-- Table 1: Matrix (12 Members x 22 Work Types) -->
+      <div class="bg-white rounded-2xl shadow-xs border border-slate-200/90 overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 bg-[#00524D] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-[15px] font-extrabold">أولاً: إجمالي الإنجاز السنوي حسب الأعضاء وأنواع الأعمال (12 عضو × 22 نوع عمل)</h3>
+            <p class="text-xs text-slate-200 mt-0.5">يُحتسب تلقائياً من جميع المعاملات المقيدة من يناير حتى ديسمبر</p>
+          </div>
+          <span class="text-xs bg-white/15 px-3 py-1 rounded-lg">مرر أفقياً لعرض جميع الأعمدة</span>
+        </div>
+        <div class="overflow-x-auto max-h-[600px]">
+          <table class="w-full text-xs text-right border-collapse sticky-header">
+            <thead id="annualMatrixHead" class="bg-slate-100 text-slate-800 font-bold">
+              <!-- Populated by JS -->
+            </thead>
+            <tbody id="annualMatrixBody" class="divide-y divide-slate-200">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Table 2: Monthly Distribution by Members -->
+      <div class="bg-white rounded-2xl shadow-xs border border-slate-200/90 overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 bg-[#006D86] text-white">
+          <h3 class="text-[15px] font-extrabold">ثانياً: توزيع الإنجاز الشهري للأعضاء (يناير — ديسمبر)</h3>
+          <p class="text-xs text-cyan-100 mt-0.5">إنجاز كل عضو في كل شهر مع الإجمالي السنوي والمتوسط الشهري ونسبة المساهمة</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-right border-collapse">
+            <thead id="annualMembersMonthHead" class="bg-slate-100 text-slate-800 font-bold">
+              <!-- Populated by JS -->
+            </thead>
+            <tbody id="annualMembersMonthBody" class="divide-y divide-slate-200">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Table 3: Monthly Distribution by Work Types -->
+      <div class="bg-white rounded-2xl shadow-xs border border-slate-200/90 overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 bg-[#38A089] text-white">
+          <h3 class="text-[15px] font-extrabold">ثالثاً: توزيع الإنجاز الشهري حسب نوع العمل (22 نوع عمل)</h3>
+          <p class="text-xs text-emerald-50 mt-0.5">إجمالي كل نوع عمل عبر الأشهر الـ 12 مع المتوسط الشهري ونسبته من الإجمالي الكلي</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-right border-collapse">
+            <thead id="annualWorkTypesMonthHead" class="bg-slate-100 text-slate-800 font-bold">
+              <!-- Populated by JS -->
+            </thead>
+            <tbody id="annualWorkTypesMonthBody" class="divide-y divide-slate-200">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 3: MONTHLY TRANSACTIONS LOG & ENTRY (سجل المعاملات الشهرية)    -->
+    <!-- ===================================================================== -->
+    <section id="view-monthly" class="hidden space-y-6">
+      <!-- Month Header & Quick Switcher -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-xs border border-slate-200/90 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-2xl bg-[#00524D] text-[#EBD882] flex items-center justify-center text-xl font-extrabold shadow-xs shrink-0">
+            <i class="fa-regular fa-calendar-check"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-[18px] sm:text-[20px] font-extrabold text-slate-900">
+                سجل معاملات شهر: <span id="activeMonthTitle" class="text-[#00524D]">يناير</span> 2027م
+              </h2>
+              <span id="activeMonthBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#38A089]/15 text-[#00524D]">
+                0 معاملة
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">
+              إدخال وتعديل المعاملات المقيدة في نظام CRM وتوزيع بنود الإنجاز على الأعضاء
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="navigateMonth(-1)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+            <i class="fa-solid fa-chevron-right"></i>
+            <span>الشهر السابق</span>
+          </button>
+          <button onclick="navigateMonth(1)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+            <span>الشهر التالي</span>
+            <i class="fa-solid fa-chevron-left"></i>
+          </button>
+          <button onclick="switchView('dashboard')" class="px-3.5 py-2 rounded-xl bg-[#00524D] hover:bg-[#003d39] text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+            <i class="fa-solid fa-chart-pie text-[#EBD882]"></i>
+            <span>العودة للداش بورد</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Transaction Entry / Edit Form -->
+      <div id="txFormCard" class="bg-white rounded-2xl p-5 sm:p-6 shadow-xs border-2 border-slate-200/90 transition">
+        <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+          <h3 id="txFormTitle" class="text-[16px] font-extrabold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-circle-plus text-[#38A089]"></i>
+            <span>إضافة معاملة جديدة في شهر <span class="text-[#00524D]" id="formMonthLabel">يناير</span></span>
+          </h3>
+          <button id="cancelEditBtn" onclick="resetTransactionForm()" class="hidden px-3 py-1.5 rounded-lg bg-[#EBD882]/40 hover:bg-[#EBD882]/70 text-slate-900 text-xs font-bold transition cursor-pointer">
+            <i class="fa-solid fa-xmark ml-1"></i> إلغاء التعديل
+          </button>
+        </div>
+
+        <form id="transactionForm" onsubmit="handleSaveTransaction(event)" class="space-y-5">
+          <input type="hidden" id="editingTxId" value="" />
+
+          <!-- Basic Info Row -->
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <!-- CRM Number -->
+            <div class="md:col-span-4">
+              <label for="txCrmNumber" class="block text-xs font-bold text-slate-700 mb-1.5">
+                رقم المعاملة / رقم القيد بنظام CRM <span class="text-[#AA262E]">*</span>
+              </label>
+              <input
+                type="text"
+                id="txCrmNumber"
+                required
+                placeholder="مثال: CRM-2027-0105"
+                oninput="checkDuplicateCRM()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-[#F4F7F6] focus:bg-white text-sm font-bold text-slate-900 focus:ring-2 focus:ring-[#38A089] focus:border-[#00524D] outline-none transition"
+              />
+              <!-- Duplicate CRM Warning (Guide Alert Red #AA262E) -->
+              <div id="duplicateCrmAlert" class="hidden mt-1.5 p-2 rounded-lg bg-[#AA262E]/10 border border-[#AA262E]/30 text-[#AA262E] text-xs font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <span>تنبيه: رقم القيد (CRM) مكرر مسبقاً في هذا الشهر!</span>
+              </div>
+            </div>
+
+            <!-- Transaction Name -->
+            <div class="md:col-span-8">
+              <label for="txName" class="block text-xs font-bold text-slate-700 mb-1.5">
+                اسم المعاملة / موضوع القضية <span class="text-[#AA262E]">*</span>
+              </label>
+              <input
+                type="text"
+                id="txName"
+                required
+                placeholder="أدخل وصف أو اسم المعاملة..."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-[#F4F7F6] focus:bg-white text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-[#38A089] focus:border-[#00524D] outline-none transition"
+              />
+            </div>
+          </div>
+
+          <!-- Work Items Section -->
+          <div class="bg-[#F4F7F6] rounded-2xl p-4 border border-slate-200/80">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+              <div>
+                <h4 class="text-sm font-extrabold text-[#00524D]">بنود الأعمال المنجزة داخل المعاملة</h4>
+                <p class="text-xs text-slate-500">يمكنك إضافة أكثر من نوع عمل أو أكثر من عضو لنفس المعاملة</p>
+              </div>
+              <button type="button" onclick="addWorkItemRow()" class="px-3.5 py-2 rounded-xl bg-[#006D86] hover:bg-[#00566a] text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 self-start sm:self-auto cursor-pointer">
+                <i class="fa-solid fa-plus"></i>
+                <span>إضافة بند عمل آخر</span>
+              </button>
+            </div>
+
+            <div id="workItemsContainer" class="space-y-2.5">
+              <!-- Dynamic work item rows rendered here -->
+            </div>
+          </div>
+
+          <!-- Form Submit Footer -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <div class="text-xs text-slate-600">
+              إجمالي الأعمال في هذه المعاملة: <strong id="formTotalCount" class="text-base text-[#00524D] font-extrabold">1</strong>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button type="button" onclick="resetTransactionForm()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition cursor-pointer">
+                مسح الحقول
+              </button>
+              <button type="submit" id="saveTxBtn" class="px-6 py-2.5 rounded-xl bg-[#00524D] hover:bg-[#003d39] text-white text-sm font-extrabold shadow-sm transition flex items-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-floppy-disk text-[#EBD882]"></i>
+                <span>حفظ المعاملة في السجل</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Registered Transactions Table -->
+      <div class="bg-white rounded-2xl shadow-xs border border-slate-200/90 overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-[15px] font-extrabold text-[#00524D]">
+              قائمة المعاملات المقيدة — شهر <span id="listMonthTitle" class="text-[#38A089]">يناير</span>
+            </h3>
+            <p class="text-xs text-slate-500">تُظلل أرقام CRM المكررة باللون الأحمر التنبيهي (#AA262E) تلقائياً</p>
+          </div>
+
+          <!-- Search & Filter Controls -->
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass absolute right-3.5 top-3 text-slate-400 text-xs"></i>
+              <input
+                type="text"
+                id="txSearchInput"
+                oninput="renderMonthlyTransactionsTable()"
+                placeholder="بحث برقم CRM أو اسم المعاملة..."
+                class="pr-9 pl-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-[#38A089] outline-none w-full sm:w-64"
+              />
+            </div>
+            <select id="txMemberFilter" onchange="renderMonthlyTransactionsTable()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 focus:ring-2 focus:ring-[#38A089] outline-none">
+              <option value="ALL">جميع الأعضاء (12)</option>
+              <!-- Populated by JS -->
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm text-right">
+            <thead class="bg-[#00524D] text-white font-bold text-xs">
+              <tr>
+                <th class="py-3.5 px-3 text-center w-12">م</th>
+                <th class="py-3.5 px-4 w-44">رقم القيد (CRM)</th>
+                <th class="py-3.5 px-4 min-w-[200px]">اسم المعاملة</th>
+                <th class="py-3.5 px-4 min-w-[300px]">تفاصيل الأعمال المنجزة والأعضاء المنفذين</th>
+                <th class="py-3.5 px-3 text-center w-28">إجمالي الأعمال</th>
+                <th class="py-3.5 px-3 text-center w-28">الإجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyTransactionsBody" class="divide-y divide-slate-200">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Monthly Bottom Summary Matrix -->
+      <div class="bg-white rounded-2xl shadow-xs border border-slate-200/90 overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 bg-[#00524D] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-[15px] font-extrabold">
+              جدول ملخص إنجاز شهر <span id="summaryMatrixMonthTitle" class="text-[#EBD882]">يناير</span> (الأعضاء × أنواع الأعمال الـ 22)
+            </h3>
+            <p class="text-xs text-slate-200 mt-0.5">إحصاء ختامي تجميعي لكافة بنود الشهر</p>
+          </div>
+          <span class="text-xs bg-white/15 px-3 py-1 rounded-lg">إجمالي الشهر: <strong id="monthlyMatrixGrandTotal" class="text-[#EBD882]">0</strong></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-right border-collapse sticky-header">
+            <thead id="monthlySummaryMatrixHead" class="bg-slate-100 text-slate-800 font-bold">
+              <!-- Populated by JS -->
+            </thead>
+            <tbody id="monthlySummaryMatrixBody" class="divide-y divide-slate-200">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 px-6 mt-auto no-print">
+    <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p class="font-semibold text-[#00524D]">لوحة مؤشرات الأداء التشغيلية — متابعة إنجاز المعاملات والأعمال (2027م)</p>
+      <p>مصممة وفق معايير دليل تصميم لوحات المؤشرات لوزارة التجارة • حفظ تلقائي ومتوافق مع Excel (.xlsx)</p>
+    </div>
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- APPLICATION JAVASCRIPT LOGIC                                            -->
+  <!-- ======================================================================= -->
+  <script>
+    // =========================================================================
+    // 1. MASTER REFERENCE DATA & OFFICIAL COLOR PALETTE (Guide Page 13)
+    // =========================================================================
+    const PALETTE = {
+      darkGreen: '#00524D',
+      teal: '#38A089',
+      lightGreen: '#85BC56',
+      alertRed: '#AA262E',
+      neutralGray: '#A5A7A7',
+      petrolBlue: '#006D86',
+      skyCyan: '#009BDA',
+      gold: '#EBD882',
+      orange: '#FF8136'
+    };
+
+    const MONTHS = [
+      "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+      "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+    ];
+
+    const MEMBERS = [
+      "عامر الحصيني",
+      "ايمان بامنصور",
+      "روضة الفتني",
+      "ريم الجهني",
+      "حنان جيلان",
+      "منصور الزهراني",
+      "أحمد الثقفي",
+      "حمد السفري",
+      "اثير عبادي",
+      "عبدالمجيد الجهني",
+      "عبدالرحمن البقمي",
+      "تركي السفري"
+    ];
+
+    const WORK_TYPES = [
+      "اعمال البحث والتحري",
+      "اعمال الضبط والتفتيش",
+      "المخاطبات",
+      "المحاضر المكتبية",
+      "سماع الاقوال",
+      "التحليل المالي",
+      "الدراسة والمضاهاة",
+      "التقرير",
+      "إحالة أوفرز لوزارة الموارد البشرية (مخالفة نظام العمل)",
+      "فرز للجوازات",
+      "فرز لقطاع داخل الوزارة",
+      "إحالة أو فرز للبنك المركزي (مخالفة مراقبة البنوك)",
+      "إحالة لفروع الوزارة",
+      "دعم لفروع الوزارة",
+      "إحالة أو فرز للشرطة",
+      "إحالة اللجنة",
+      "إحالة للنيابة العامة",
+      "توقف بت",
+      "توقف بت بأمر النيابة العامة",
+      "الارشفه في نظام إدارة الوثائق / نظام إدارة القضايا",
+      "اعمال الجودة الداخليه",
+      "الافادات"
+    ];
+
+    const STORAGE_KEY = "injaz_2027_mc_dashboard_v2";
+
+    // =========================================================================
+    // 2. APPLICATION STATE & STORAGE
+    // =========================================================================
+    let appState = {
+      currentView: "dashboard",
+      activeMonthIndex: 0,
+      monthlyTarget: 100, // المستهدف الشهري المرجعي (Target)
+      lastUpdated: null,
+      transactions: {}
+    };
+
+    let charts = {
+      monthlyTrend: null,
+      workTypesDoughnut: null,
+      membersSortedBar: null
+    };
+
+    function createEmptyTransactionsMap() {
+      const map = {};
+      MONTHS.forEach(m => { map[m] = []; });
+      return map;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState.transactions = createEmptyTransactionsMap();
+          if (parsed && parsed.transactions) {
+            MONTHS.forEach(m => {
+              if (Array.isArray(parsed.transactions[m])) {
+                appState.transactions[m] = parsed.transactions[m];
+              }
+            });
+          }
+          if (typeof parsed.activeMonthIndex === "number" && parsed.activeMonthIndex >= 0 && parsed.activeMonthIndex < 12) {
+            appState.activeMonthIndex = parsed.activeMonthIndex;
+          }
+          if (typeof parsed.monthlyTarget === "number" && parsed.monthlyTarget > 0) {
+            appState.monthlyTarget = parsed.monthlyTarget;
+          }
+          appState.lastUpdated = parsed.lastUpdated || new Date().toISOString();
+        } else {
+          appState.transactions = generateSampleData();
+          saveState(false);
+        }
+      } catch (e) {
+        console.error("Error loading state:", e);
+        appState.transactions = createEmptyTransactionsMap();
+      }
+      updateLastSavedLabel();
+    }
+
+    function saveState(showFeedback = false) {
+      try {
+        appState.lastUpdated = new Date().toISOString();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          activeMonthIndex: appState.activeMonthIndex,
+          monthlyTarget: appState.monthlyTarget,
+          lastUpdated: appState.lastUpdated,
+          transactions: appState.transactions
+        }));
+        updateLastSavedLabel();
+        if (showFeedback) {
+          showToast("تم حفظ التغييرات تلقائياً", "success");
+        }
+      } catch (e) {
+        console.error("Error saving state:", e);
+        showToast("تعذر الحفظ في ذاكرة المتصفح", "error");
+      }
+    }
+
+    function updateLastSavedLabel() {
+      const el = document.getElementById("lastSavedTime");
+      if (!el) return;
+      if (!appState.lastUpdated) {
+        el.textContent = "الآن";
+        return;
+      }
+      const d = new Date(appState.lastUpdated);
+      el.textContent = d.toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" }) +
+        " — " + d.toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    // =========================================================================
+    // 3. DEMO DATA GENERATOR
+    // =========================================================================
+    function generateSampleData() {
+      const data = createEmptyTransactionsMap();
+      const sampleSubjects = [
+        "بلاغ اشتباه مخالفة نظام العمل والتفتيش الميداني",
+        "محضر ضبط وتحري مشترك مع الجهات الرقابية",
+        "دراسة ومضاهاة بيانات مالية وتحويلات بنكية",
+        "إحالة ملف قضية مكتمل إلى النيابة العامة",
+        "سماع أقوال الأطراف وإعداد التقرير الختامي",
+        "مراجعة الجودة الداخلية وأرشفة وثائق القضية",
+        "فرز معاملة وإحالتها لوزارة الموارد البشرية",
+        "دعم ميداني لفرع الوزارة واستكمال الإفادات"
+      ];
+
+      for (let mIdx = 0; mIdx < 6; mIdx++) {
+        const monthName = MONTHS[mIdx];
+        const txCount = 14 + (mIdx % 5) * 2;
+        for (let t = 1; t <= txCount; t++) {
+          const crm = `CRM-2027-0${mIdx + 1}${String(t).padStart(3, "0")}`;
+          const subject = `${sampleSubjects[(mIdx + t) % sampleSubjects.length]} (${monthName} #${t})`;
+          const items = [];
+          const numItems = 2 + (t % 3);
+          for (let k = 0; k < numItems; k++) {
+            const memberIndex = (mIdx * 3 + t * 2 + k) % MEMBERS.length;
+            const workTypeIndex = (mIdx * 4 + t * 3 + k * 2) % WORK_TYPES.length;
+            const count = 1 + ((t + k) % 3);
+            items.push({ workTypeIndex, memberIndex, count });
+          }
+          data[monthName].push({
+            id: `tx_${mIdx}_${t}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            crmNumber: crm,
+            name: subject,
+            items
+          });
+        }
+      }
+      return data;
+    }
+
+    function promptLoadDemoData() {
+      openConfirmModal({
+        title: "تحميل بيانات تجريبية لعام 2027م",
+        subtitle: "استبدال البيانات الحالية ببيانات تجريبية جاهزة",
+        message: "سيتم تحميل معاملات تجريبية موزعة على الأشهر والأعضاء لاستعراض مؤشرات الأداء والرسوم البيانية. هل تود المتابعة؟",
+        confirmText: "نعم، تحميل البيانات التجريبية",
+        confirmClass: "bg-[#00524D] hover:bg-[#003d39] text-white",
+        icon: "fa-wand-magic-sparkles",
+        iconBg: "bg-[#38A089]/15 text-[#00524D]",
+        onConfirm: () => {
+          appState.transactions = generateSampleData();
+          saveState(false);
+          refreshAllViews();
+          showToast("تم تحميل البيانات التجريبية بنجاح", "success");
+        }
+      });
+    }
+
+    function promptResetData() {
+      openConfirmModal({
+        title: "تصفير جميع بيانات عام 2027م",
+        subtitle: "تحذير: هذا الإجراء سيحذف جميع المعاملات المقيدة",
+        message: "هل أنت متأكد من رغبتك في حذف كافة المعاملات من جميع الأشهر الـ 12 والبدء بسجل فارغ؟ يُنصح بتصدير نسخة Excel أولاً.",
+        confirmText: "نعم، تصفير كافة البيانات",
+        confirmClass: "bg-[#AA262E] hover:bg-red-800 text-white",
+        icon: "fa-trash-can",
+        iconBg: "bg-[#AA262E]/10 text-[#AA262E]",
+        onConfirm: () => {
+          appState.transactions = createEmptyTransactionsMap();
+          saveState(false);
+          resetTransactionForm();
+          refreshAllViews();
+          showToast("تم تصفير جميع البيانات بنجاح", "info");
+        }
+      });
+    }
+
+    // =========================================================================
+    // 4. ANALYTICS ENGINE (Supports Combined Month + Member Filters)
+    // =========================================================================
+    function computeAnalytics(monthFilter = "ALL", memberFilter = "ALL") {
+      const targetMonths = monthFilter === "ALL" ? MONTHS : [monthFilter];
+      const memberIdxFilter = memberFilter === "ALL" ? null : Number(memberFilter);
+
+      let totalWorks = 0;
+      const scopedTxIds = new Set();
+
+      // Monthly series (filtered by memberFilter if selected, across all 12 months for the Trend Chart)
+      const monthStats = MONTHS.map(m => {
+        const txs = appState.transactions[m] || [];
+        let works = 0;
+        const mTxIds = new Set();
+        txs.forEach(tx => {
+          (tx.items || []).forEach(it => {
+            const memIdx = Number(it.memberIndex);
+            if (memberIdxFilter === null || memIdx === memberIdxFilter) {
+              works += Number(it.count) || 0;
+              mTxIds.add(tx.id);
+            }
+          });
+        });
+        return { month: m, txCount: mTxIds.size, worksCount: works };
+      });
+
+      // Member totals within monthFilter (used for Member comparison chart & table)
+      const memberWorks = new Array(MEMBERS.length).fill(0);
+      const memberTxSets = MEMBERS.map(() => new Set());
+
+      // WorkType totals within BOTH monthFilter & memberFilter
+      const workTypeTotals = new Array(WORK_TYPES.length).fill(0);
+
+      // Matrices for Annual Summary
+      const memberWorkMatrix = Array.from({ length: MEMBERS.length }, () => new Array(WORK_TYPES.length).fill(0));
+      const memberMonthMatrix = Array.from({ length: MEMBERS.length }, () => new Array(12).fill(0));
+      const workTypeMonthMatrix = Array.from({ length: WORK_TYPES.length }, () => new Array(12).fill(0));
+
+      MONTHS.forEach((m, mIdx) => {
+        const txs = appState.transactions[m] || [];
+        const inMonthScope = targetMonths.includes(m);
+
+        txs.forEach(tx => {
+          (tx.items || []).forEach(it => {
+            const wIdx = Number(it.workTypeIndex);
+            const memIdx = Number(it.memberIndex);
+            const cnt = Number(it.count) || 0;
+
+            if (wIdx >= 0 && wIdx < WORK_TYPES.length && memIdx >= 0 && memIdx < MEMBERS.length) {
+              memberMonthMatrix[memIdx][mIdx] += cnt;
+              workTypeMonthMatrix[wIdx][mIdx] += cnt;
+              memberWorkMatrix[memIdx][wIdx] += cnt;
+
+              if (inMonthScope) {
+                memberWorks[memIdx] += cnt;
+                memberTxSets[memIdx].add(tx.id);
+
+                if (memberIdxFilter === null || memIdx === memberIdxFilter) {
+                  totalWorks += cnt;
+                  scopedTxIds.add(tx.id);
+                  workTypeTotals[wIdx] += cnt;
+                }
+              }
+            }
+          });
+        });
+      });
+
+      const totalTx = scopedTxIds.size;
+      const monthlyAvg = monthFilter === "ALL" ? (totalWorks / 12) : totalWorks;
+
+      // Top month in current member scope
+      let topMonthObj = { month: "—", worksCount: 0 };
+      monthStats.forEach(ms => {
+        if (ms.worksCount > topMonthObj.worksCount) {
+          topMonthObj = ms;
+        }
+      });
+
+      // Active members in month scope
+      let activeMembersCount = 0;
+      let topMemberIdx = -1;
+      let topMemberWorks = 0;
+      memberWorks.forEach((w, idx) => {
+        if (w > 0) activeMembersCount++;
+        if (w > topMemberWorks) {
+          topMemberWorks = w;
+          topMemberIdx = idx;
+        }
+      });
+
+      return {
+        totalWorks,
+        totalTx,
+        monthlyAvg,
+        topMonthObj,
+        activeMembersCount,
+        topMemberName: topMemberIdx >= 0 ? MEMBERS[topMemberIdx] : "—",
+        topMemberWorks,
+        monthStats,
+        memberWorks,
+        memberTxCounts: memberTxSets.map(s => s.size),
+        workTypeTotals,
+        memberWorkMatrix,
+        memberMonthMatrix,
+        workTypeMonthMatrix
+      };
+    }
+
+    // =========================================================================
+    // 5. UI INITIALIZATION & NAVIGATION
+    // =========================================================================
+    function initUI() {
+      // Populate Dashboard Month Filter
+      const dashMonthFilter = document.getElementById("dashboardMonthFilter");
+      MONTHS.forEach(m => {
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = `شهر ${m} 2027م`;
+        dashMonthFilter.appendChild(opt);
+      });
+
+      // Populate Dashboard Member Filter & Monthly Member Filter
+      const dashMemberFilter = document.getElementById("dashboardMemberFilter");
+      const txMemberFilter = document.getElementById("txMemberFilter");
+      MEMBERS.forEach((mem, idx) => {
+        const opt1 = document.createElement("option");
+        opt1.value = String(idx);
+        opt1.textContent = mem;
+        dashMemberFilter.appendChild(opt1);
+
+        const opt2 = document.createElement("option");
+        opt2.value = String(idx);
+        opt2.textContent = mem;
+        txMemberFilter.appendChild(opt2);
+      });
+
+      // Set Target Input from State
+      document.getElementById("monthlyTargetInput").value = appState.monthlyTarget;
+
+      // Initialize Transaction Form
+      resetTransactionForm();
+
+      // Render all sections
+      refreshAllViews();
+    }
+
+    function handleTargetChange() {
+      const val = Number(document.getElementById("monthlyTargetInput").value);
+      if (val > 0) {
+        appState.monthlyTarget = val;
+        saveState(false);
+        renderDashboard();
+      }
+    }
+
+    function switchView(viewName) {
+      appState.currentView = viewName;
+
+      ["dashboard", "annual", "monthly"].forEach(v => {
+        const sec = document.getElementById(`view-${v}`);
+        const tab = document.getElementById(`tab-${v}`);
+        if (v === viewName) {
+          sec.classList.remove("hidden");
+          tab.className = "nav-tab flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-extrabold transition bg-white text-[#00524D] shadow-sm cursor-pointer";
+        } else {
+          sec.classList.add("hidden");
+          tab.className = "nav-tab flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition bg-white/10 text-white hover:bg-white/20 cursor-pointer";
+        }
+      });
+
+      renderMonthsQuickBar();
+
+      if (viewName === "dashboard") renderDashboard();
+      if (viewName === "annual") renderAnnualSummary();
+      if (viewName === "monthly") renderMonthlyView();
+    }
+
+    function selectMonth(monthIndex) {
+      appState.activeMonthIndex = monthIndex;
+      saveState(false);
+      switchView("monthly");
+    }
+
+    function navigateMonth(delta) {
+      let next = appState.activeMonthIndex + delta;
+      if (next < 0) next = 11;
+      if (next > 11) next = 0;
+      selectMonth(next);
+    }
+
+    function renderMonthsQuickBar() {
+      const bar = document.getElementById("monthsQuickBar");
+      const stats = computeAnalytics("ALL", "ALL").monthStats;
+
+      bar.innerHTML = MONTHS.map((m, idx) => {
+        const isSelected = appState.currentView === "monthly" && appState.activeMonthIndex === idx;
+        const st = stats[idx];
+        const baseClasses = isSelected
+          ? "bg-[#EBD882] text-[#00524D] border-[#EBD882] shadow-xs font-extrabold"
+          : "bg-white/5 hover:bg-white/15 text-slate-100 border-white/10 font-bold";
+        const badgeClasses = isSelected
+          ? "bg-[#00524D] text-[#EBD882]"
+          : (st.worksCount > 0 ? "bg-[#38A089]/30 text-[#EBD882]" : "bg-white/10 text-slate-400");
+
+        return `
+          <button
+            onclick="selectMonth(${idx})"
+            class="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs transition cursor-pointer ${baseClasses}"
+            title="فتح سجل شهر ${m} (${st.txCount} معاملة / ${st.worksCount} عمل)"
+          >
+            <span>${m}</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[11px] font-extrabold ${badgeClasses}">
+              ${st.worksCount}
+            </span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function refreshAllViews() {
+      renderMonthsQuickBar();
+      renderDashboard();
+      renderAnnualSummary();
+      renderMonthlyView();
+    }
+
+    // =========================================================================
+    // 6. DASHBOARD RENDERING (KPIs with Target Baseline + Guide Charts)
+    // =========================================================================
+    function getPerformanceBadge(pct) {
+      if (pct >= 100) {
+        return { label: "ممتاز (محقق)", cls: "bg-[#85BC56]/25 text-[#00524D]", barColor: PALETTE.darkGreen };
+      } else if (pct >= 75) {
+        return { label: "جيد (قريب)", cls: "bg-[#EBD882]/50 text-slate-800", barColor: PALETTE.teal };
+      } else {
+        return { label: "دون المستهدف", cls: "bg-[#AA262E]/15 text-[#AA262E]", barColor: PALETTE.alertRed };
+      }
+    }
+
+    function renderDashboard() {
+      const monthFilter = document.getElementById("dashboardMonthFilter").value;
+      const memberFilter = document.getElementById("dashboardMemberFilter").value;
+      const monthlyTarget = appState.monthlyTarget || 100;
+
+      // Update Active Filter Summary Text (Guide Page 19)
+      const monthLabel = monthFilter === "ALL" ? "جميع الأشهر (العام الكامل 2027م)" : `شهر ${monthFilter} 2027م`;
+      const memberLabel = memberFilter === "ALL" ? "جميع الأعضاء (12 عضواً)" : MEMBERS[Number(memberFilter)];
+      document.getElementById("activeFilterSummaryText").innerHTML = `
+        <i class="fa-solid fa-filter text-[#38A089]"></i>
+        <span>النتائج المعروضة حالياً: <strong class="text-[#00524D]">${monthLabel}</strong> — <strong class="text-[#006D86]">${memberLabel}</strong> (المستهدف الشهري: <strong>${monthlyTarget}</strong> عمل)</span>
+      `;
+
+      const stats = computeAnalytics(monthFilter, memberFilter);
+
+      // Reference Target calculation (Adjusts proportionally if a specific member is selected)
+      const memberShareFactor = memberFilter === "ALL" ? 1 : (1 / MEMBERS.length);
+      const effectiveMonthlyTarget = Math.max(1, Math.round(monthlyTarget * memberShareFactor));
+      const periodTarget = monthFilter === "ALL" ? (effectiveMonthlyTarget * 12) : effectiveMonthlyTarget;
+
+      // KPI 1: Total Works vs Target Reference
+      const kpi1Pct = periodTarget > 0 ? Math.round((stats.totalWorks / periodTarget) * 100) : 0;
+      const kpi1Status = getPerformanceBadge(kpi1Pct);
+      document.getElementById("kpiTotalWorks").textContent = stats.totalWorks.toLocaleString("en-US");
+      document.getElementById("kpiTotalWorksPct").textContent = `${kpi1Pct}%`;
+      document.getElementById("kpiTotalWorksRef").textContent = `المستهدف المرجعي: ${periodTarget.toLocaleString("en-US")} عمل`;
+      const kpi1Badge = document.getElementById("kpi1StatusBadge");
+      kpi1Badge.textContent = kpi1Status.label;
+      kpi1Badge.className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${kpi1Status.cls}`;
+      const kpi1Bar = document.getElementById("kpi1ProgressBar");
+      kpi1Bar.style.width = `${Math.min(100, kpi1Pct)}%`;
+      kpi1Bar.style.backgroundColor = kpi1Status.barColor;
+
+      // KPI 2: Total Transactions & Density
+      const density = stats.totalTx > 0 ? (stats.totalWorks / stats.totalTx).toFixed(1) : "0.0";
+      document.getElementById("kpiTotalTx").textContent = stats.totalTx.toLocaleString("en-US");
+      document.getElementById("kpiTxDensityBadge").textContent = `${density} عمل/معاملة`;
+      document.getElementById("kpiTotalTxRef").textContent = monthFilter === "ALL"
+        ? "إجمالي المعاملات المقيدة خلال 2027م"
+        : `المعاملات المقيدة في شهر ${monthFilter}`;
+
+      // KPI 3: Monthly Average vs Monthly Target
+      const kpi3Pct = effectiveMonthlyTarget > 0 ? Math.round((stats.monthlyAvg / effectiveMonthlyTarget) * 100) : 0;
+      const kpi3Status = getPerformanceBadge(kpi3Pct);
+      document.getElementById("kpiMonthlyAvg").textContent = stats.monthlyAvg.toFixed(1);
+      document.getElementById("kpiMonthlyAvgPct").textContent = `${kpi3Pct}%`;
+      document.getElementById("kpiMonthlyAvgRef").textContent = `خط الأساس: ${effectiveMonthlyTarget.toLocaleString("en-US")} عمل/شهر`;
+      const kpi3Badge = document.getElementById("kpi3StatusBadge");
+      kpi3Badge.textContent = kpi3Status.label;
+      kpi3Badge.className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${kpi3Status.cls}`;
+      const kpi3Bar = document.getElementById("kpi3ProgressBar");
+      kpi3Bar.style.width = `${Math.min(100, kpi3Pct)}%`;
+      kpi3Bar.style.backgroundColor = kpi3Status.barColor;
+
+      // KPI 4: Highest Month Achievement
+      const yearScopeTotal = stats.monthStats.reduce((s, m) => s + m.worksCount, 0);
+      const topMonthShare = yearScopeTotal > 0 ? ((stats.topMonthObj.worksCount / yearScopeTotal) * 100).toFixed(1) : "0.0";
+      const topMonthVsTarget = effectiveMonthlyTarget > 0 ? Math.min(100, Math.round((stats.topMonthObj.worksCount / effectiveMonthlyTarget) * 100)) : 0;
+      document.getElementById("kpiTopMonthNameBadge").textContent = stats.topMonthObj.worksCount > 0 ? stats.topMonthObj.month : "—";
+      document.getElementById("kpiTopMonthVal").textContent = stats.topMonthObj.worksCount.toLocaleString("en-US");
+      document.getElementById("kpiTopMonthShare").textContent = `${topMonthShare}% من العام`;
+      document.getElementById("kpiTopMonthRef").textContent = `مقارنةً بالمستهدف الشهري (${effectiveMonthlyTarget})`;
+      document.getElementById("kpi4ProgressBar").style.width = `${topMonthVsTarget}%`;
+
+      // KPI 5: Active Team Members
+      const activeMembersPct = Math.round((stats.activeMembersCount / MEMBERS.length) * 100);
+      document.getElementById("kpiActiveMembers").textContent = `${stats.activeMembersCount} / ${MEMBERS.length}`;
+      document.getElementById("kpiMembersPctBadge").textContent = `${activeMembersPct}%`;
+      document.getElementById("kpiTopMemberRef").textContent = stats.topMemberWorks > 0
+        ? `الأعلى إنجازاً: ${stats.topMemberName} (${stats.topMemberWorks})`
+        : "لا يوجد إنجاز مسجل";
+      document.getElementById("kpi5ProgressBar").style.width = `${activeMembersPct}%`;
+
+      document.getElementById("membersTableScopeBadge").textContent = monthFilter === "ALL" ? "2027م" : monthFilter;
+
+      // Render Months Summary Table
+      const monthsBody = document.getElementById("dashboardMonthsTableBody");
+      monthsBody.innerHTML = stats.monthStats.map((ms, idx) => {
+        const targetPct = effectiveMonthlyTarget > 0 ? Math.round((ms.worksCount / effectiveMonthlyTarget) * 100) : 0;
+        const statusObj = getPerformanceBadge(targetPct);
+        const isHighlighted = monthFilter === ms.month;
+        return `
+          <tr class="${isHighlighted ? "bg-[#38A089]/10 font-bold" : "hover:bg-slate-50"} transition">
+            <td class="py-2.5 px-4 font-bold text-slate-800">${ms.month}</td>
+            <td class="py-2.5 px-3 text-center text-slate-600 font-semibold">${ms.txCount}</td>
+            <td class="py-2.5 px-3 text-center font-extrabold text-[#00524D]">${ms.worksCount}</td>
+            <td class="py-2.5 px-3 text-center">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold ${statusObj.cls}">${targetPct}%</span>
+            </td>
+            <td class="py-2.5 px-3 text-center">
+              <button onclick="selectMonth(${idx})" class="px-2.5 py-1 rounded-lg bg-[#00524D] hover:bg-[#38A089] text-white text-xs font-bold transition cursor-pointer">
+                فتح
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      // Render Members Summary Table (Sorted descending)
+      const totalMemberWorksInMonth = stats.memberWorks.reduce((a, b) => a + b, 0);
+      const memberRows = MEMBERS.map((name, idx) => ({
+        idx,
+        name,
+        works: stats.memberWorks[idx],
+        txs: stats.memberTxCounts[idx]
+      })).sort((a, b) => b.works - a.works);
+
+      const membersBody = document.getElementById("dashboardMembersTableBody");
+      membersBody.innerHTML = memberRows.map((row, rank) => {
+        const pct = totalMemberWorksInMonth > 0 ? ((row.works / totalMemberWorksInMonth) * 100).toFixed(1) : "0.0";
+        const isSelectedMember = memberFilter !== "ALL" && Number(memberFilter) === row.idx;
+        return `
+          <tr class="${isSelectedMember ? "bg-[#006D86]/10" : "hover:bg-slate-50"} transition">
+            <td class="py-2.5 px-3 text-center font-bold text-slate-400">${rank + 1}</td>
+            <td class="py-2.5 px-4 font-bold text-slate-800">${row.name}</td>
+            <td class="py-2.5 px-3 text-center text-slate-600 font-semibold">${row.txs}</td>
+            <td class="py-2.5 px-3 text-center font-extrabold text-[#006D86]">${row.works}</td>
+            <td class="py-2.5 px-4 text-center">
+              <div class="flex items-center justify-center gap-2">
+                <div class="w-16 bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                  <div class="bg-[#38A089] h-full rounded-full" style="width: ${Math.min(100, Number(pct))}%"></div>
+                </div>
+                <span class="text-xs font-bold text-slate-700 w-11 text-left">${pct}%</span>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      // Update All 22 Work Types Breakdown Drawer
+      renderAllWorkTypesBreakdown(stats);
+
+      // Render Charts
+      renderDashboardCharts(stats, effectiveMonthlyTarget);
+    }
+
+    function toggleAllWorkTypesDrawer() {
+      const card = document.getElementById("allWorkTypesBreakdownCard");
+      const btnText = document.getElementById("toggleWorkTypesBtnText");
+      const isHidden = card.classList.contains("hidden");
+      if (isHidden) {
+        card.classList.remove("hidden");
+        btnText.textContent = "إخفاء التفصيل";
+      } else {
+        card.classList.add("hidden");
+        btnText.textContent = "تفصيل الـ 22 مهمة";
+      }
+    }
+
+    function renderAllWorkTypesBreakdown(stats) {
+      const grid = document.getElementById("allWorkTypesGrid");
+      const sorted = WORK_TYPES.map((name, idx) => ({
+        name,
+        count: stats.workTypeTotals[idx]
+      })).sort((a, b) => b.count - a.count);
+
+      grid.innerHTML = sorted.map((item, i) => {
+        const pct = stats.totalWorks > 0 ? ((item.count / stats.totalWorks) * 100).toFixed(1) : "0.0";
+        return `
+          <div class="p-3 rounded-xl bg-[#F4F7F6] border border-slate-200/80 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <span class="text-[11px] font-bold text-[#38A089]">#${i + 1}</span>
+              <p class="text-xs font-bold text-slate-800 truncate" title="${item.name}">${item.name}</p>
+            </div>
+            <div class="text-left shrink-0">
+              <span class="block text-sm font-extrabold text-[#00524D]">${item.count}</span>
+              <span class="block text-[10px] font-bold text-slate-500">${pct}%</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderDashboardCharts(stats, effectiveMonthlyTarget) {
+      Chart.defaults.font.family = "'Frutiger LT Arabic', 'Tajawal', 'Cairo', sans-serif";
+      Chart.defaults.color = "#334155";
+
+      // -----------------------------------------------------------------------
+      // CHART 1: Line/Area Chart with Zero Baseline & Dashed Target Line
+      // (Guide Pages 22 & 26: Horizontal labels, zero baseline, target reference)
+      // -----------------------------------------------------------------------
+      const ctx1 = document.getElementById("monthlyTrendChart").getContext("2d");
+      if (charts.monthlyTrend) charts.monthlyTrend.destroy();
+
+      const targetSeries = new Array(12).fill(effectiveMonthlyTarget);
+
+      charts.monthlyTrend = new Chart(ctx1, {
+        type: "line",
+        data: {
+          labels: MONTHS,
+          datasets: [
+            {
+              label: "الأعمال المنجزة فعلياً",
+              data: stats.monthStats.map(m => m.worksCount),
+              borderColor: PALETTE.darkGreen,
+              backgroundColor: "rgba(56, 160, 137, 0.22)",
+              borderWidth: 3,
+              fill: true,
+              tension: 0.25,
+              pointBackgroundColor: PALETTE.darkGreen,
+              pointBorderColor: "#FFFFFF",
+              pointBorderWidth: 2,
+              pointRadius: 5,
+              pointHoverRadius: 7
+            },
+            {
+              label: `المستهدف الشهري (${effectiveMonthlyTarget})`,
+              data: targetSeries,
+              borderColor: PALETTE.orange,
+              backgroundColor: "transparent",
+              borderWidth: 2,
+              borderDash: [6, 6],
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: "top",
+              labels: { usePointStyle: true, padding: 16, font: { weight: "bold", size: 12 } }
+            },
+            tooltip: {
+              mode: "index",
+              intersect: false
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true, // قاعدة الدليل ص 26: خط الأساس يبدأ من الصفر
+              grid: { color: "#E2E8F0" },
+              ticks: { font: { weight: "600" } }
+            },
+            x: {
+              grid: { display: false },
+              ticks: {
+                maxRotation: 0, // قاعدة الدليل ص 22: تجنب العناوين المستديرة
+                minRotation: 0,
+                font: { weight: "700", size: 11 }
+              }
+            }
+          }
+        }
+      });
+
+      // -----------------------------------------------------------------------
+      // CHART 2: Doughnut Chart (Top 5 Work Types + "أخرى" = 6 Slices)
+      // (Guide Page 25: 3-7 categories max, group small slices into "أخرى")
+      // -----------------------------------------------------------------------
+      const ctx2 = document.getElementById("workTypesDoughnutChart").getContext("2d");
+      if (charts.workTypesDoughnut) charts.workTypesDoughnut.destroy();
+
+      const sortedWorkTypes = WORK_TYPES.map((name, idx) => ({
+        name,
+        val: stats.workTypeTotals[idx]
+      })).filter(item => item.val > 0).sort((a, b) => b.val - a.val);
+
+      let doughnutLabels = [];
+      let doughnutValues = [];
+
+      if (sortedWorkTypes.length === 0) {
+        doughnutLabels = ["لا توجد بيانات مسجلة"];
+        doughnutValues = [1];
+      } else if (sortedWorkTypes.length <= 6) {
+        doughnutLabels = sortedWorkTypes.map(i => i.name.length > 26 ? i.name.slice(0, 26) + "…" : i.name);
+        doughnutValues = sortedWorkTypes.map(i => i.val);
+      } else {
+        const top5 = sortedWorkTypes.slice(0, 5);
+        const othersSum = sortedWorkTypes.slice(5).reduce((acc, cur) => acc + cur.val, 0);
+        doughnutLabels = [
+          ...top5.map(i => i.name.length > 26 ? i.name.slice(0, 26) + "…" : i.name),
+          `أخرى (${sortedWorkTypes.length - 5} مهام)`
+        ];
+        doughnutValues = [...top5.map(i => i.val), othersSum];
+      }
+
+      const doughnutColors = sortedWorkTypes.length === 0
+        ? ["#E2E8F0"]
+        : [
+            PALETTE.darkGreen,   // #00524D
+            PALETTE.teal,        // #38A089
+            PALETTE.petrolBlue,  // #006D86
+            PALETTE.lightGreen,  // #85BC56
+            PALETTE.skyCyan,     // #009BDA
+            PALETTE.orange       // #FF8136 (فئة أخرى)
+          ];
+
+      charts.workTypesDoughnut = new Chart(ctx2, {
+        type: "doughnut",
+        data: {
+          labels: doughnutLabels,
+          datasets: [{
+            data: doughnutValues,
+            backgroundColor: doughnutColors,
+            borderColor: "#FFFFFF",
+            borderWidth: 2.5,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "60%",
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                usePointStyle: true,
+                padding: 12,
+                font: { size: 11, weight: "700" }
+              }
+            },
+            tooltip: {
+              enabled: sortedWorkTypes.length > 0,
+              callbacks: {
+                label: function (ctx) {
+                  const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                  const val = ctx.parsed;
+                  const pct = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
+                  return ` ${ctx.label}: ${val} (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // -----------------------------------------------------------------------
+      // CHART 3: Sorted Horizontal Bar Chart for 12 Members
+      // (Guide Page 23: Sort bars from longest to shortest)
+      // -----------------------------------------------------------------------
+      const ctx3 = document.getElementById("membersSortedBarChart").getContext("2d");
+      if (charts.membersSortedBar) charts.membersSortedBar.destroy();
+
+      const sortedMembers = MEMBERS.map((name, idx) => ({
+        name,
+        val: stats.memberWorks[idx]
+      })).sort((a, b) => b.val - a.val);
+
+      charts.membersSortedBar = new Chart(ctx3, {
+        type: "bar",
+        data: {
+          labels: sortedMembers.map(m => m.name),
+          datasets: [{
+            label: "إجمالي الأعمال المنجزة",
+            data: sortedMembers.map(m => m.val),
+            backgroundColor: sortedMembers.map((_, i) => i === 0 ? PALETTE.darkGreen : (i < 3 ? PALETTE.teal : PALETTE.petrolBlue)),
+            borderRadius: 6,
+            barThickness: 18
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              grid: { color: "#E2E8F0" },
+              ticks: { font: { weight: "600" } }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { font: { size: 12, weight: "700" } }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. ANNUAL SUMMARY RENDERING (الملخص السنوي)
+    // =========================================================================
+    function renderAnnualSummary() {
+      const stats = computeAnalytics("ALL", "ALL");
+
+      // Table 1: 12 Members x 22 Work Types
+      const mHead = document.getElementById("annualMatrixHead");
+      mHead.innerHTML = `
+        <tr>
+          <th class="py-3 px-3 border border-slate-300 sticky-col bg-slate-200 text-[#00524D] min-w-[155px]">اسم العضو</th>
+          ${WORK_TYPES.map((wt, i) => `
+            <th class="py-2.5 px-2 border border-slate-300 text-center min-w-[110px]" title="${wt}">
+              <span class="block text-[10px] text-[#38A089]">${i + 1}</span>
+              <span class="line-clamp-2">${wt}</span>
+            </th>
+          `).join("")}
+          <th class="py-3 px-3 border border-slate-300 text-center bg-[#00524D]/10 text-[#00524D] min-w-[85px]">الإجمالي السنوي</th>
+          <th class="py-3 px-3 border border-slate-300 text-center bg-[#38A089]/15 text-[#00524D] min-w-[80px]">النسبة %</th>
+        </tr>
+      `;
+
+      const mBody = document.getElementById("annualMatrixBody");
+      let rowsHtml = MEMBERS.map((member, mIdx) => {
+        const rowSum = stats.memberWorks[mIdx];
+        const pct = stats.totalWorks > 0 ? ((rowSum / stats.totalWorks) * 100).toFixed(1) : "0.0";
+        return `
+          <tr class="hover:bg-[#38A089]/5">
+            <td class="py-2.5 px-3 border border-slate-200 font-bold text-slate-900 sticky-col bg-white">${member}</td>
+            ${WORK_TYPES.map((_, wIdx) => {
+              const val = stats.memberWorkMatrix[mIdx][wIdx];
+              return `<td class="py-2 px-2 border border-slate-200 text-center ${val > 0 ? "font-bold text-slate-900 bg-emerald-50/40" : "text-slate-400"}">${val}</td>`;
+            }).join("")}
+            <td class="py-2.5 px-3 border border-slate-200 text-center font-extrabold text-[#00524D] bg-[#00524D]/5">${rowSum}</td>
+            <td class="py-2.5 px-3 border border-slate-200 text-center font-bold text-[#38A089] bg-[#38A089]/5">${pct}%</td>
+          </tr>
+        `;
+      }).join("");
+
+      rowsHtml += `
+        <tr class="bg-[#00524D] text-white font-extrabold">
+          <td class="py-3 px-3 border border-[#003d39] sticky-col bg-[#00524D]">الإجمالي الكلي</td>
+          ${stats.workTypeTotals.map(tot => `<td class="py-3 px-2 border border-[#003d39] text-center text-[#EBD882]">${tot}</td>`).join("")}
+          <td class="py-3 px-3 border border-[#003d39] text-center text-[#EBD882] text-sm">${stats.totalWorks}</td>
+          <td class="py-3 px-3 border border-[#003d39] text-center">100%</td>
+        </tr>
+      `;
+      mBody.innerHTML = rowsHtml;
+
+      // Table 2: Monthly Distribution by Members
+      const mmHead = document.getElementById("annualMembersMonthHead");
+      mmHead.innerHTML = `
+        <tr>
+          <th class="py-3 px-3 border border-slate-300 min-w-[155px] text-[#00524D]">اسم العضو</th>
+          ${MONTHS.map(m => `<th class="py-3 px-2 border border-slate-300 text-center">${m}</th>`).join("")}
+          <th class="py-3 px-3 border border-slate-300 text-center bg-[#00524D]/10 text-[#00524D]">الإجمالي</th>
+          <th class="py-3 px-3 border border-slate-300 text-center bg-[#006D86]/10 text-[#006D86]">المتوسط الشهري</th>
+          <th class="py-3 px-3 border border-slate-300 text-center bg-[#38A089]/15 text-[#00524D]">النسبة %</th>
+        </tr>
+      `;
+
+      const mmBody = document.getElementById("annualMembersMonthBody");
+      let mmHtml = MEMBERS.map((member, mIdx) => {
+        const sum = stats.memberWorks[mIdx];
+        const avg = (sum / 12).toFixed(1);
+        const pct = stats.totalWorks > 0 ? ((sum / stats.totalWorks) * 100).toFixed(1) : "0.0";
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 border border-slate-200 font-bold text-slate-900">${member}</td>
+            ${stats.memberMonthMatrix[mIdx].map(v => `
+              <td class="py-2 px-2 border border-slate-200 text-center ${v > 0 ? "font-bold text-slate-800" : "text-slate-400"}">${v}</td>
+            `).join("")}
+            <td class="py-2.5 px-3 border border-slate-200 text-center font-extrabold text-[#00524D] bg-[#00524D]/5">${sum}</td>
+            <td class="py-2.5 px-3 border border-slate-200 text-center font-semibold text-[#006D86]">${avg}</td>
+            <td class="py-2.5 px-3 border border-slate-200 text-center font-bold text-[#38A089]">${pct}%</td>
+          </tr>
+        `;
+      }).join("");
+
+      mmHtml += `
+        <tr class="bg-[#006D86] text-white font-extrabold">
+          <td class="py-3 px-3 border border-[#00586c]">الإجمالي الشهري</td>
+          ${stats.monthStats.map(ms => `<td class="py-3 px-2 border border-[#00586c] text-center text-[#EBD882]">${ms.worksCount}</td>`).join("")}
+          <td class="py-3 px-3 border border-[#00586c] text-center text-[#EBD882]">${stats.totalWorks}</td>
+          <td class="py-3 px-3 border border-[#00586c] text-center">${(stats.totalWorks / 12).toFixed(1)}</td>
+          <td class="py-3 px-3 border border-[#00586c] text-center">100%</td>
+        </tr>
+      `;
+      mmBody.innerHTML = mmHtml;
+
+      // Table 3: Monthly Distribution by Work Types
+      const wtHead = document.getElementById("annualWorkTypesMonthHead");
+      wtHead.innerHTML = `
+        <tr>
+          <th class="py-3 px-3 border border-slate-300 w-10 text-center">#</th>
+          <th class="py-3 px-3 border border-slate-300 min-w-[230px] text-[#00524D]">نوع العمل</th>
+          ${MONTHS.map(m => `<th class="py-3 px-2 border border-slate-300 text-center">${m}</th>`).join("")}
+          <th class="py-3 px-3 border border-slate-300 text-center bg-[#00524D]/10 text-[#00524D]">الإجمالي</th>
+          <th class="py-3 px-3 border border-slate-300 text-center bg-[#006D86]/10 text-[#006D86]">المتوسط</th>
+          <th class="py-3 px-3 border border-slate-300 text-center bg-[#38A089]/15 text-[#00524D]">النسبة %</th>
+        </tr>
+      `;
+
+      const wtBody = document.getElementById("annualWorkTypesMonthBody");
+      let wtHtml = WORK_TYPES.map((wt, wIdx) => {
+        const sum = stats.workTypeTotals[wIdx];
+        const avg = (sum / 12).toFixed(1);
+        const pct = stats.totalWorks > 0 ? ((sum / stats.totalWorks) * 100).toFixed(1) : "0.0";
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-2 border border-slate-200 text-center text-slate-400 font-bold">${wIdx + 1}</td>
+            <td class="py-2 px-3 border border-slate-200 font-bold text-slate-800">${wt}</td>
+            ${stats.workTypeMonthMatrix[wIdx].map(v => `
+              <td class="py-2 px-2 border border-slate-200 text-center ${v > 0 ? "font-bold text-slate-800" : "text-slate-400"}">${v}</td>
+            `).join("")}
+            <td class="py-2 px-3 border border-slate-200 text-center font-extrabold text-[#00524D] bg-[#00524D]/5">${sum}</td>
+            <td class="py-2 px-3 border border-slate-200 text-center font-semibold text-[#006D86]">${avg}</td>
+            <td class="py-2 px-3 border border-slate-200 text-center font-bold text-[#38A089]">${pct}%</td>
+          </tr>
+        `;
+      }).join("");
+
+      wtHtml += `
+        <tr class="bg-[#00524D] text-white font-extrabold">
+          <td colspan="2" class="py-3 px-3 border border-[#003d39]">الإجمالي الكلي للأعمال</td>
+          ${stats.monthStats.map(ms => `<td class="py-3 px-2 border border-[#003d39] text-center text-[#EBD882]">${ms.worksCount}</td>`).join("")}
+          <td class="py-3 px-3 border border-[#003d39] text-center text-[#EBD882]">${stats.totalWorks}</td>
+          <td class="py-3 px-3 border border-[#003d39] text-center">${(stats.totalWorks / 12).toFixed(1)}</td>
+          <td class="py-3 px-3 border border-[#003d39] text-center">100%</td>
+        </tr>
+      `;
+      wtBody.innerHTML = wtHtml;
+    }
+
+    // =========================================================================
+    // 8. MONTHLY VIEW & TRANSACTION CRUD
+    // =========================================================================
+    function renderMonthlyView() {
+      const monthName = MONTHS[appState.activeMonthIndex];
+      const txs = appState.transactions[monthName] || [];
+
+      document.getElementById("activeMonthTitle").textContent = monthName;
+      document.getElementById("formMonthLabel").textContent = monthName;
+      document.getElementById("listMonthTitle").textContent = monthName;
+      document.getElementById("summaryMatrixMonthTitle").textContent = monthName;
+      document.getElementById("activeMonthBadge").textContent = `${txs.length} معاملة`;
+
+      checkDuplicateCRM();
+      renderMonthlyTransactionsTable();
+      renderMonthlyBottomMatrix();
+    }
+
+    function addWorkItemRow(workTypeIndex = 0, memberIndex = 0, count = 1) {
+      const container = document.getElementById("workItemsContainer");
+      const rowId = `item_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+      const rowDiv = document.createElement("div");
+      rowDiv.id = rowId;
+      rowDiv.className = "work-item-row grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center bg-white p-3 rounded-xl border border-slate-200 shadow-2xs";
+
+      rowDiv.innerHTML = `
+        <div class="sm:col-span-6">
+          <label class="block text-[11px] font-bold text-slate-500 mb-1">نوع العمل (من القائمة المعتمدة)</label>
+          <select class="item-work-type w-full px-3 py-2 rounded-lg border border-slate-300 bg-[#F4F7F6] text-xs font-bold text-slate-800 focus:ring-2 focus:ring-[#38A089] outline-none">
+            ${WORK_TYPES.map((wt, idx) => `<option value="${idx}" ${idx === Number(workTypeIndex) ? "selected" : ""}>${idx + 1}. ${wt}</option>`).join("")}
+          </select>
+        </div>
+
+        <div class="sm:col-span-4">
+          <label class="block text-[11px] font-bold text-slate-500 mb-1">اسم العضو المنفذ</label>
+          <select class="item-member w-full px-3 py-2 rounded-lg border border-slate-300 bg-[#F4F7F6] text-xs font-bold text-slate-800 focus:ring-2 focus:ring-[#38A089] outline-none">
+            ${MEMBERS.map((mem, idx) => `<option value="${idx}" ${idx === Number(memberIndex) ? "selected" : ""}>${mem}</option>`).join("")}
+          </select>
+        </div>
+
+        <div class="sm:col-span-2 flex items-end gap-2">
+          <div class="flex-1">
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">العدد</label>
+            <input
+              type="number"
+              min="1"
+              max="999"
+              value="${count}"
+              oninput="updateFormTotalCount()"
+              class="item-count w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-[#F4F7F6] text-xs font-extrabold text-center text-[#00524D] focus:ring-2 focus:ring-[#38A089] outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            onclick="removeWorkItemRow('${rowId}')"
+            title="حذف هذا البند"
+            class="p-2 rounded-lg bg-[#AA262E]/10 hover:bg-[#AA262E]/20 text-[#AA262E] transition mb-0.5 cursor-pointer"
+          >
+            <i class="fa-solid fa-trash-can text-xs"></i>
+          </button>
+        </div>
+      `;
+
+      container.appendChild(rowDiv);
+      updateFormTotalCount();
+    }
+
+    function removeWorkItemRow(rowId) {
+      const container = document.getElementById("workItemsContainer");
+      if (container.children.length <= 1) {
+        showToast("يجب أن تحتوي المعاملة على بند عمل واحد على الأقل", "warning");
+        return;
+      }
+      const el = document.getElementById(rowId);
+      if (el) el.remove();
+      updateFormTotalCount();
+    }
+
+    function updateFormTotalCount() {
+      const inputs = document.querySelectorAll("#workItemsContainer .item-count");
+      let sum = 0;
+      inputs.forEach(inp => { sum += Math.max(0, Number(inp.value) || 0); });
+      document.getElementById("formTotalCount").textContent = sum;
+    }
+
+    function checkDuplicateCRM() {
+      const crmVal = document.getElementById("txCrmNumber").value.trim().toLowerCase();
+      const editingId = document.getElementById("editingTxId").value;
+      const alertEl = document.getElementById("duplicateCrmAlert");
+
+      if (!crmVal) {
+        alertEl.classList.add("hidden");
+        return false;
+      }
+
+      const monthName = MONTHS[appState.activeMonthIndex];
+      const txs = appState.transactions[monthName] || [];
+      const isDup = txs.some(tx => tx.id !== editingId && tx.crmNumber.trim().toLowerCase() === crmVal);
+
+      if (isDup) {
+        alertEl.classList.remove("hidden");
+      } else {
+        alertEl.classList.add("hidden");
+      }
+      return isDup;
+    }
+
+    function resetTransactionForm() {
+      document.getElementById("editingTxId").value = "";
+      document.getElementById("txCrmNumber").value = "";
+      document.getElementById("txName").value = "";
+      document.getElementById("duplicateCrmAlert").classList.add("hidden");
+
+      const container = document.getElementById("workItemsContainer");
+      container.innerHTML = "";
+      addWorkItemRow(0, 0, 1);
+
+      const monthName = MONTHS[appState.activeMonthIndex];
+      document.getElementById("txFormTitle").innerHTML = `
+        <i class="fa-solid fa-circle-plus text-[#38A089]"></i>
+        <span>إضافة معاملة جديدة في شهر <span class="text-[#00524D]" id="formMonthLabel">${monthName}</span></span>
+      `;
+      document.getElementById("saveTxBtn").innerHTML = `
+        <i class="fa-solid fa-floppy-disk text-[#EBD882]"></i>
+        <span>حفظ المعاملة في السجل</span>
+      `;
+      document.getElementById("cancelEditBtn").classList.add("hidden");
+      document.getElementById("txFormCard").classList.remove("border-[#FF8136]");
+    }
+
+    function handleSaveTransaction(e) {
+      e.preventDefault();
+
+      const crmNumber = document.getElementById("txCrmNumber").value.trim();
+      const name = document.getElementById("txName").value.trim();
+      const editingId = document.getElementById("editingTxId").value;
+
+      if (!crmNumber || !name) {
+        showToast("يرجى إدخال رقم القيد CRM واسم المعاملة", "warning");
+        return;
+      }
+
+      const itemRows = document.querySelectorAll("#workItemsContainer .work-item-row");
+      const items = [];
+      itemRows.forEach(row => {
+        const workTypeIndex = Number(row.querySelector(".item-work-type").value);
+        const memberIndex = Number(row.querySelector(".item-member").value);
+        const count = Math.max(1, Number(row.querySelector(".item-count").value) || 1);
+        items.push({ workTypeIndex, memberIndex, count });
+      });
+
+      const monthName = MONTHS[appState.activeMonthIndex];
+      if (!appState.transactions[monthName]) appState.transactions[monthName] = [];
+
+      if (editingId) {
+        const idx = appState.transactions[monthName].findIndex(t => t.id === editingId);
+        if (idx !== -1) {
+          appState.transactions[monthName][idx] = { id: editingId, crmNumber, name, items };
+          showToast("تم تحديث بيانات المعاملة بنجاح", "success");
+        }
+      } else {
+        appState.transactions[monthName].push({
+          id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          crmNumber,
+          name,
+          items
+        });
+        showToast("تمت إضافة المعاملة وحفظها في السجل", "success");
+      }
+
+      saveState(false);
+      resetTransactionForm();
+      refreshAllViews();
+    }
+
+    function editTransaction(txId) {
+      const monthName = MONTHS[appState.activeMonthIndex];
+      const tx = (appState.transactions[monthName] || []).find(t => t.id === txId);
+      if (!tx) return;
+
+      document.getElementById("editingTxId").value = tx.id;
+      document.getElementById("txCrmNumber").value = tx.crmNumber;
+      document.getElementById("txName").value = tx.name;
+
+      const container = document.getElementById("workItemsContainer");
+      container.innerHTML = "";
+      (tx.items || []).forEach(it => {
+        addWorkItemRow(it.workTypeIndex, it.memberIndex, it.count);
+      });
+
+      document.getElementById("txFormTitle").innerHTML = `
+        <i class="fa-solid fa-pen-to-square text-[#FF8136]"></i>
+        <span>تعديل المعاملة رقم: <span class="text-[#00524D]">${tx.crmNumber}</span></span>
+      `;
+      document.getElementById("saveTxBtn").innerHTML = `
+        <i class="fa-solid fa-check text-[#EBD882]"></i>
+        <span>تحديث وحفظ التعديلات</span>
+      `;
+      document.getElementById("cancelEditBtn").classList.remove("hidden");
+      document.getElementById("txFormCard").classList.add("border-[#FF8136]");
+
+      checkDuplicateCRM();
+      document.getElementById("txFormCard").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function deleteTransaction(txId) {
+      const monthName = MONTHS[appState.activeMonthIndex];
+      const tx = (appState.transactions[monthName] || []).find(t => t.id === txId);
+      if (!tx) return;
+
+      openConfirmModal({
+        title: "حذف معاملة من السجل",
+        subtitle: `شهر ${monthName} — رقم القيد: ${tx.crmNumber}`,
+        message: `هل أنت متأكد من حذف المعاملة "${tx.name}" بجميع بنودها؟`,
+        confirmText: "حذف المعاملة",
+        confirmClass: "bg-[#AA262E] hover:bg-red-800 text-white",
+        icon: "fa-trash",
+        iconBg: "bg-[#AA262E]/10 text-[#AA262E]",
+        onConfirm: () => {
+          appState.transactions[monthName] = appState.transactions[monthName].filter(t => t.id !== txId);
+          if (document.getElementById("editingTxId").value === txId) {
+            resetTransactionForm();
+          }
+          saveState(false);
+          refreshAllViews();
+          showToast("تم حذف المعاملة من السجل", "info");
+        }
+      });
+    }
+
+    function renderMonthlyTransactionsTable() {
+      const monthName = MONTHS[appState.activeMonthIndex];
+      const allTxs = appState.transactions[monthName] || [];
+
+      const crmCounts = {};
+      allTxs.forEach(t => {
+        const key = t.crmNumber.trim().toLowerCase();
+        crmCounts[key] = (crmCounts[key] || 0) + 1;
+      });
+
+      const searchQuery = document.getElementById("txSearchInput").value.trim().toLowerCase();
+      const memberFilter = document.getElementById("txMemberFilter").value;
+
+      const filtered = allTxs.filter(tx => {
+        const matchesMember = memberFilter === "ALL" || (tx.items || []).some(it => String(it.memberIndex) === memberFilter);
+        if (!matchesMember) return false;
+
+        if (!searchQuery) return true;
+        const inCrm = tx.crmNumber.toLowerCase().includes(searchQuery);
+        const inName = tx.name.toLowerCase().includes(searchQuery);
+        const inItems = (tx.items || []).some(it =>
+          MEMBERS[it.memberIndex]?.toLowerCase().includes(searchQuery) ||
+          WORK_TYPES[it.workTypeIndex]?.toLowerCase().includes(searchQuery)
+        );
+        return inCrm || inName || inItems;
+      });
+
+      const tbody = document.getElementById("monthlyTransactionsBody");
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-12 text-center text-slate-400">
+              <i class="fa-regular fa-folder-open text-3xl mb-2 block text-[#38A089]"></i>
+              <p class="font-bold text-sm text-slate-600">لا توجد معاملات مطابقة في شهر ${monthName}</p>
+              <p class="text-xs mt-1">استخدم النموذج أعلاه لإضافة معاملة جديدة أو قم بتعديل خيارات البحث</p>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((tx, idx) => {
+        const isDuplicateCrm = crmCounts[tx.crmNumber.trim().toLowerCase()] > 1;
+        const totalTxWorks = (tx.items || []).reduce((acc, it) => acc + (Number(it.count) || 0), 0);
+
+        const badgesHtml = (tx.items || []).map(it => {
+          const wtName = WORK_TYPES[it.workTypeIndex] || "غير محدد";
+          const memName = MEMBERS[it.memberIndex] || "غير محدد";
+          return `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F4F7F6] border border-slate-200 text-xs mb-1 ml-1">
+              <strong class="text-[#00524D]">${memName}</strong>
+              <span class="text-slate-400">|</span>
+              <span class="text-slate-700">${wtName}</span>
+              <span class="px-1.5 py-0.2 rounded bg-[#38A089] text-white font-extrabold text-[11px]">${it.count}</span>
+            </span>
+          `;
+        }).join("");
+
+        return `
+          <tr class="hover:bg-[#38A089]/5 transition">
+            <td class="py-3 px-3 text-center font-bold text-slate-500">${idx + 1}</td>
+            <td class="py-3 px-4 font-extrabold ${isDuplicateCrm ? "bg-[#AA262E]/15 text-[#AA262E]" : "text-slate-900"}">
+              <div class="flex items-center gap-1.5">
+                <span>${tx.crmNumber}</span>
+                ${isDuplicateCrm ? `<span title="رقم قيد مكرر في هذا الشهر" class="px-1.5 py-0.5 rounded bg-[#AA262E] text-white text-[10px]">مكرر</span>` : ""}
+              </div>
+            </td>
+            <td class="py-3 px-4 font-bold text-slate-800">${tx.name}</td>
+            <td class="py-3 px-4">${badgesHtml}</td>
+            <td class="py-3 px-3 text-center">
+              <span class="px-3 py-1 rounded-full bg-[#00524D]/10 text-[#00524D] font-extrabold text-xs">
+                ${totalTxWorks}
+              </span>
+            </td>
+            <td class="py-3 px-3 text-center">
+              <div class="flex items-center justify-center gap-1.5">
+                <button onclick="editTransaction('${tx.id}')" title="تعديل المعاملة" class="p-2 rounded-lg bg-[#EBD882]/40 hover:bg-[#EBD882]/70 text-slate-900 transition cursor-pointer">
+                  <i class="fa-solid fa-pen text-xs"></i>
+                </button>
+                <button onclick="deleteTransaction('${tx.id}')" title="حذف المعاملة" class="p-2 rounded-lg bg-[#AA262E]/10 hover:bg-[#AA262E]/20 text-[#AA262E] transition cursor-pointer">
+                  <i class="fa-solid fa-trash text-xs"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderMonthlyBottomMatrix() {
+      const monthName = MONTHS[appState.activeMonthIndex];
+      const stats = computeAnalytics(monthName, "ALL");
+
+      document.getElementById("monthlyMatrixGrandTotal").textContent = stats.totalWorks;
+
+      const head = document.getElementById("monthlySummaryMatrixHead");
+      head.innerHTML = `
+        <tr>
+          <th class="py-3 px-3 border border-slate-300 sticky-col bg-slate-200 text-[#00524D] min-w-[155px]">اسم العضو</th>
+          ${WORK_TYPES.map((wt, i) => `
+            <th class="py-2 px-2 border border-slate-300 text-center min-w-[105px]" title="${wt}">
+              <span class="block text-[10px] text-[#38A089]">${i + 1}</span>
+              <span class="line-clamp-2">${wt}</span>
+            </th>
+          `).join("")}
+          <th class="py-3 px-3 border border-slate-300 text-center bg-[#00524D]/10 text-[#00524D] min-w-[85px]">إجمالي العضو</th>
+        </tr>
+      `;
+
+      const body = document.getElementById("monthlySummaryMatrixBody");
+      let html = MEMBERS.map((member, mIdx) => {
+        const rowSum = stats.memberWorks[mIdx];
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 border border-slate-200 font-bold text-slate-900 sticky-col bg-white">${member}</td>
+            ${WORK_TYPES.map((_, wIdx) => {
+              const val = stats.memberWorkMatrix[mIdx][wIdx];
+              return `<td class="py-2 px-2 border border-slate-200 text-center ${val > 0 ? "font-bold text-slate-900 bg-emerald-50/40" : "text-slate-400"}">${val}</td>`;
+            }).join("")}
+            <td class="py-2 px-3 border border-slate-200 text-center font-extrabold text-[#00524D] bg-[#00524D]/5">${rowSum}</td>
+          </tr>
+        `;
+      }).join("");
+
+      html += `
+        <tr class="bg-[#00524D] text-white font-extrabold">
+          <td class="py-2.5 px-3 border border-[#003d39] sticky-col bg-[#00524D]">إجمالي الشهر</td>
+          ${stats.workTypeTotals.map(tot => `<td class="py-2.5 px-2 border border-[#003d39] text-center text-[#EBD882]">${tot}</td>`).join("")}
+          <td class="py-2.5 px-3 border border-[#003d39] text-center text-[#EBD882] text-sm">${stats.totalWorks}</td>
+        </tr>
+      `;
+      body.innerHTML = html;
+    }
+
+    // =========================================================================
+    // 9. EXCEL (.XLSX) IMPORT & EXPORT (SheetJS)
+    // =========================================================================
+    function exportToExcel() {
+      try {
+        const wb = XLSX.utils.book_new();
+        const stats = computeAnalytics("ALL", "ALL");
+        const monthlyTarget = appState.monthlyTarget || 100;
+
+        // SHEET 1: داش بورد
+        const dashRows = [
+          ["لوحة مؤشرات الأداء التشغيلية — متابعة إنجاز المعاملات والأعمال (2027م)"],
+          ["تصنيف اللوحة: تشغيلية (Operational)", "مصدر البيانات: CRM", `المستهدف الشهري المرجعي: ${monthlyTarget}`],
+          [],
+          ["المؤشر الرئيسي (KPI)", "القيمة المحققة", "النسبة المئوية", "النقطة المرجعية (الهدف)"],
+          ["إجمالي الأعمال المنجزة", stats.totalWorks, `${Math.round((stats.totalWorks / (monthlyTarget * 12)) * 100)}%`, `${monthlyTarget * 12} عمل سنوياً`],
+          ["إجمالي المعاملات المقيدة", stats.totalTx, `${stats.totalTx > 0 ? (stats.totalWorks / stats.totalTx).toFixed(1) : 0} عمل/معاملة`, "سجل المعاملات المركزي CRM"],
+          ["المتوسط الشهري للأعمال", Number(stats.monthlyAvg.toFixed(1)), `${Math.round((stats.monthlyAvg / monthlyTarget) * 100)}%`, `${monthlyTarget} عمل/شهر`],
+          ["أعلى شهر إنجازاً", stats.topMonthObj.month, `${stats.totalWorks > 0 ? ((stats.topMonthObj.worksCount / stats.totalWorks) * 100).toFixed(1) : 0}% من الإجمالي`, `${stats.topMonthObj.worksCount} عمل منجز`],
+          ["الأعضاء النشطون بالفريق", `${stats.activeMembersCount} من ${MEMBERS.length}`, `${Math.round((stats.activeMembersCount / MEMBERS.length) * 100)}%`, `الأعلى: ${stats.topMemberName}`],
+          [],
+          ["ملخص الأشهر الميلادية"],
+          ["الشهر", "عدد المعاملات", "إجمالي الأعمال المنجزة", "نسبة تحقيق المستهدف %"]
+        ];
+
+        stats.monthStats.forEach(ms => {
+          const pct = monthlyTarget > 0 ? Math.round((ms.worksCount / monthlyTarget) * 100) : 0;
+          dashRows.push([ms.month, ms.txCount, ms.worksCount, `${pct}%`]);
+        });
+
+        dashRows.push([]);
+        dashRows.push(["ملخص أداء الأعضاء"]);
+        dashRows.push(["العضو", "المعاملات المشارك بها", "إجمالي الأعمال المنجزة", "نسبة المساهمة %"]);
+        MEMBERS.forEach((mem, idx) => {
+          const w = stats.memberWorks[idx];
+          const pct = stats.totalWorks > 0 ? Number(((w / stats.totalWorks) * 100).toFixed(1)) : 0;
+          dashRows.push([mem, stats.memberTxCounts[idx], w, `${pct}%`]);
+        });
+
+        const wsDash = XLSX.utils.aoa_to_sheet(dashRows);
+        wsDash["!views"] = [{ rightToLeft: true }];
+        XLSX.utils.book_append_sheet(wb, wsDash, "داش بورد");
+
+        // SHEET 2: الملخص السنوي
+        const annualRows = [
+          ["الملخص السنوي الشامل لإنجاز المعاملات والأعمال — 2027م"],
+          [],
+          ["أولاً: إجمالي الإنجاز السنوي حسب الأعضاء وأنواع الأعمال"],
+          ["اسم العضو", ...WORK_TYPES, "الإجمالي السنوي", "نسبة المساهمة %"]
+        ];
+
+        MEMBERS.forEach((mem, mIdx) => {
+          const sum = stats.memberWorks[mIdx];
+          const pct = stats.totalWorks > 0 ? `${((sum / stats.totalWorks) * 100).toFixed(1)}%` : "0.0%";
+          annualRows.push([mem, ...stats.memberWorkMatrix[mIdx], sum, pct]);
+        });
+        annualRows.push(["الإجمالي الكلي", ...stats.workTypeTotals, stats.totalWorks, "100%"]);
+
+        annualRows.push([]);
+        annualRows.push(["ثانياً: توزيع الإنجاز الشهري للأعضاء"]);
+        annualRows.push(["اسم العضو", ...MONTHS, "الإجمالي السنوي", "المتوسط الشهري", "النسبة %"]);
+        MEMBERS.forEach((mem, mIdx) => {
+          const sum = stats.memberWorks[mIdx];
+          const pct = stats.totalWorks > 0 ? `${((sum / stats.totalWorks) * 100).toFixed(1)}%` : "0.0%";
+          annualRows.push([mem, ...stats.memberMonthMatrix[mIdx], sum, Number((sum / 12).toFixed(1)), pct]);
+        });
+
+        annualRows.push([]);
+        annualRows.push(["ثالثاً: توزيع الإنجاز الشهري حسب نوع العمل"]);
+        annualRows.push(["نوع العمل", ...MONTHS, "الإجمالي السنوي", "المتوسط الشهري", "النسبة %"]);
+        WORK_TYPES.forEach((wt, wIdx) => {
+          const sum = stats.workTypeTotals[wIdx];
+          const pct = stats.totalWorks > 0 ? `${((sum / stats.totalWorks) * 100).toFixed(1)}%` : "0.0%";
+          annualRows.push([wt, ...stats.workTypeMonthMatrix[wIdx], sum, Number((sum / 12).toFixed(1)), pct]);
+        });
+
+        const wsAnnual = XLSX.utils.aoa_to_sheet(annualRows);
+        wsAnnual["!views"] = [{ rightToLeft: true }];
+        XLSX.utils.book_append_sheet(wb, wsAnnual, "الملخص السنوي");
+
+        // SHEETS 3..14: 12 Monthly Sheets
+        MONTHS.forEach(monthName => {
+          const mStats = computeAnalytics(monthName, "ALL");
+          const txs = appState.transactions[monthName] || [];
+
+          const headerRow1 = ["م", "رقم المعاملة / القيد CRM", "اسم المعاملة"];
+          const headerRow2 = ["#", "CRM", "اسم المعاملة"];
+
+          WORK_TYPES.forEach(wt => {
+            headerRow1.push(wt, "");
+            headerRow2.push("العدد", "اسم العضو");
+          });
+          headerRow1.push("إجمالي المعاملة");
+          headerRow2.push("المجموع");
+
+          const sheetRows = [
+            [`سجل إنجاز المعاملات والأعمال — شهر ${monthName} 2027م`],
+            headerRow1,
+            headerRow2
+          ];
+
+          let rowSerial = 1;
+          txs.forEach(tx => {
+            const buckets = Array.from({ length: WORK_TYPES.length }, () => []);
+            (tx.items || []).forEach(it => {
+              if (buckets[it.workTypeIndex]) {
+                buckets[it.workTypeIndex].push(it);
+              }
+            });
+
+            const maxDepth = Math.max(1, ...buckets.map(b => b.length));
+            for (let d = 0; d < maxDepth; d++) {
+              const row = [
+                d === 0 ? rowSerial : "",
+                tx.crmNumber,
+                d === 0 ? tx.name : `${tx.name} (تابع)`
+              ];
+              let rowTotal = 0;
+              for (let wIdx = 0; wIdx < WORK_TYPES.length; wIdx++) {
+                const entry = buckets[wIdx][d];
+                if (entry) {
+                  row.push(Number(entry.count) || 0, MEMBERS[entry.memberIndex] || "");
+                  rowTotal += Number(entry.count) || 0;
+                } else {
+                  row.push("", "");
+                }
+              }
+              row.push(rowTotal);
+              sheetRows.push(row);
+            }
+            rowSerial++;
+          });
+
+          sheetRows.push([]);
+          sheetRows.push([`ملخص إنجاز شهر ${monthName} حسب الأعضاء وأنواع الأعمال`]);
+          sheetRows.push(["اسم العضو", ...WORK_TYPES, "إجمالي العضو"]);
+
+          MEMBERS.forEach((mem, mIdx) => {
+            sheetRows.push([mem, ...mStats.memberWorkMatrix[mIdx], mStats.memberWorks[mIdx]]);
+          });
+          sheetRows.push(["إجمالي الشهر", ...mStats.workTypeTotals, mStats.totalWorks]);
+
+          const wsMonth = XLSX.utils.aoa_to_sheet(sheetRows);
+          wsMonth["!views"] = [{ rightToLeft: true }];
+          XLSX.utils.book_append_sheet(wb, wsMonth, monthName);
+        });
+
+        XLSX.writeFile(wb, "انجاز_2027_لوحة_مؤشرات_تشغيلية.xlsx");
+        showToast("تم تصدير ملف Excel بنجاح (14 ورقة عمل)", "success");
+      } catch (err) {
+        console.error("Excel Export Error:", err);
+        showToast("حدث خطأ أثناء تصدير ملف Excel", "error");
+      }
+    }
+
+    function importFromExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: "array" });
+
+          const importedTransactions = createEmptyTransactionsMap();
+          let importedCount = 0;
+
+          const norm = str => String(str || "")
+            .replace(/[أإآ]/g, "ا")
+            .replace(/ة/g, "ه")
+            .replace(/ى/g, "ي")
+            .replace(/\s+/g, " ")
+            .trim();
+
+          const normMembers = MEMBERS.map(norm);
+          const normWorkTypes = WORK_TYPES.map(norm);
+
+          MONTHS.forEach(monthName => {
+            const sheetName = workbook.SheetNames.find(sn => norm(sn) === norm(monthName));
+            if (!sheetName) return;
+
+            const ws = workbook.Sheets[sheetName];
+            const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+            if (!rows || rows.length < 3) return;
+
+            let headerRowIdx = -1;
+            let crmCol = -1;
+            let nameCol = -1;
+
+            for (let r = 0; r < Math.min(15, rows.length); r++) {
+              const row = rows[r].map(c => norm(c));
+              const foundCrm = row.findIndex(c => c.includes("crm") || c.includes("رقم المعامله") || c.includes("رقم القيد"));
+              if (foundCrm !== -1) {
+                headerRowIdx = r;
+                crmCol = foundCrm;
+                nameCol = row.findIndex((c, idx) => idx !== foundCrm && (c.includes("اسم المعامله") || c.includes("المعامله") || c.includes("الموضوع")));
+                if (nameCol === -1) nameCol = crmCol + 1;
+                break;
+              }
+            }
+
+            if (headerRowIdx === -1) return;
+
+            const colToWorkType = {};
+            for (let scanR = Math.max(0, headerRowIdx - 1); scanR <= headerRowIdx; scanR++) {
+              const hRow = rows[scanR];
+              for (let c = 0; c < hRow.length; c++) {
+                const cellNorm = norm(hRow[c]);
+                if (!cellNorm) continue;
+                const wIdx = normWorkTypes.findIndex(wt => wt === cellNorm || (cellNorm.length > 5 && wt.includes(cellNorm)));
+                if (wIdx !== -1 && colToWorkType[c] === undefined) {
+                  colToWorkType[c] = wIdx;
+                }
+              }
+            }
+
+            const subHeaderOffset = (rows[headerRowIdx + 1] && rows[headerRowIdx + 1].some(c => norm(c) === "العدد" || norm(c) === "اسم العضو")) ? 2 : 1;
+
+            for (let r = headerRowIdx + subHeaderOffset; r < rows.length; r++) {
+              const row = rows[r];
+              if (!row || row.length === 0) continue;
+
+              const firstCellNorm = norm(row[0]);
+              if (firstCellNorm.includes("ملخص") || firstCellNorm.includes("اسم العضو") || firstCellNorm.includes("اجمالي الشهر")) {
+                break;
+              }
+
+              const crmVal = String(row[crmCol] || "").trim();
+              const txNameVal = String(row[nameCol] || "").trim();
+              if (!crmVal && !txNameVal) continue;
+
+              const items = [];
+              Object.keys(colToWorkType).forEach(colStr => {
+                const c = Number(colStr);
+                const wIdx = colToWorkType[c];
+                const countVal = Number(row[c]);
+                const memberRaw = norm(row[c + 1]);
+
+                if (countVal > 0 && memberRaw) {
+                  let mIdx = normMembers.findIndex(m => m === memberRaw || m.includes(memberRaw) || memberRaw.includes(m));
+                  if (mIdx === -1) mIdx = 0;
+                  items.push({ workTypeIndex: wIdx, memberIndex: mIdx, count: countVal });
+                }
+              });
+
+              if (items.length > 0 || (crmVal && txNameVal)) {
+                importedTransactions[monthName].push({
+                  id: `imp_${monthName}_${r}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                  crmNumber: crmVal || `CRM-${r}`,
+                  name: txNameVal || `معاملة ${r}`,
+                  items: items.length > 0 ? items : [{ workTypeIndex: 0, memberIndex: 0, count: 1 }]
+                });
+                importedCount++;
+              }
+            }
+          });
+
+          if (importedCount === 0) {
+            showToast("لم يتم العثور على سجلات معاملات صالحة داخل الملف المرفق", "warning");
+          } else {
+            appState.transactions = importedTransactions;
+            saveState(false);
+            resetTransactionForm();
+            refreshAllViews();
+            showToast(`تم استيراد ${importedCount} معاملة من ملف Excel بنجاح!`, "success");
+          }
+        } catch (err) {
+          console.error("Excel Import Error:", err);
+          showToast("تعذر قراءة ملف Excel. تأكد من صحة الصيغة.", "error");
+        } finally {
+          event.target.value = "";
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // =========================================================================
+    // 10. CUSTOM TOAST & CONFIRMATION MODAL (No window.alert / confirm)
+    // =========================================================================
+    function showToast(message, type = "success") {
+      const container = document.getElementById("toastContainer");
+      const toast = document.createElement("div");
+
+      const styles = {
+        success: "bg-[#00524D] text-white border-[#85BC56]",
+        error: "bg-[#AA262E] text-white border-red-300",
+        warning: "bg-[#FF8136] text-white border-[#EBD882]",
+        info: "bg-[#006D86] text-white border-[#009BDA]"
+      };
+      const icons = {
+        success: "fa-circle-check text-[#85BC56]",
+        error: "fa-circle-xmark text-white",
+        warning: "fa-triangle-exclamation text-[#EBD882]",
+        info: "fa-circle-info text-[#EBD882]"
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border-r-4 shadow-xl text-xs sm:text-sm font-bold transition-all duration-300 ${styles[type] || styles.info}`;
+      toast.innerHTML = `
+        <i class="fa-solid ${icons[type] || icons.info} text-base"></i>
+        <span class="flex-1">${message}</span>
+      `;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(10px)";
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function openConfirmModal({ title, subtitle, message, confirmText, confirmClass, icon, iconBg, onConfirm }) {
+      const modal = document.getElementById("confirmModal");
+      document.getElementById("modalTitle").textContent = title;
+      document.getElementById("modalSubtitle").textContent = subtitle || "";
+      document.getElementById("modalMessage").textContent = message;
+
+      const iconBgEl = document.getElementById("modalIconBg");
+      iconBgEl.className = `w-11 h-11 rounded-xl flex items-center justify-center text-xl shrink-0 ${iconBg}`;
+      document.getElementById("modalIcon").className = `fa-solid ${icon}`;
+
+      const confirmBtn = document.getElementById("modalConfirmBtn");
+      confirmBtn.textContent = confirmText || "تأكيد";
+      confirmBtn.className = `px-5 py-2.5 rounded-xl font-bold text-sm shadow-xs transition cursor-pointer ${confirmClass}`;
+
+      const closeModal = () => {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      };
+
+      document.getElementById("modalCancelBtn").onclick = closeModal;
+      confirmBtn.onclick = () => {
+        closeModal();
+        if (typeof onConfirm === "function") onConfirm();
+      };
+
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    // Boot Application
+    window.addEventListener("DOMContentLoaded", () => {
+      loadState();
+      initUI();
+    });
+  </script>
+</body>
+</html>
